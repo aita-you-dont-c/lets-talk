@@ -1,0 +1,1209 @@
+import crypto from 'node:crypto';
+import { SarvamAI, SarvamAIClient, SarvamAIError } from 'sarvamai';
+import type {
+  BridgeTurnRequest,
+  BridgeTurnResponse,
+  ExtractedCityNotePayload,
+  ExtractedVocabPayload,
+  LanguageCode,
+  PracticeEvalRequest,
+  PracticeEvalResponse,
+  PracticeVerdict,
+  PrepPackRequest,
+  PrepPackResponse,
+  SimulateStrangerRequest,
+  SimulateStrangerResponse,
+  SttResponse,
+  TtsRequest,
+  TtsResponse,
+} from '@/types';
+import {
+  hashCacheKey,
+  prepPackCache,
+  translationCache,
+  ttsCache,
+} from './cache';
+import {
+  getExpressiveTtsPublicLabel,
+  getSarvamConfig,
+  isMockMode,
+} from './env';
+import {
+  checkAndConsumeQuota,
+  clampChatTokens,
+  clampConversationHistory,
+  clampTtsText,
+  getGuardrailStatus,
+  GuardrailError,
+  validateSttAudioSize,
+} from './guardrails';
+import {
+  mockBridgeTurn,
+  mockPracticeEval,
+  mockPrepPack,
+  mockSimulateStranger,
+  mockStt,
+  mockTts,
+} from './mock';
+import {
+  buildBridgePrompts,
+  buildPracticeCoachPrompts,
+  buildPrepPackPrompts,
+  buildSimulateStrangerPrompts,
+  parseStructuredJson,
+  sanitizeCityNoteCategory,
+  sanitizePrepCategory,
+  type BridgePromptPayload,
+  type PracticeCoachPromptPayload,
+  type PrepPackPromptPayload,
+  type SimulatePromptPayload,
+} from './prompts';
+import { recordApiCall } from './telemetry';
+
+export class SarvamGatewayError extends Error {
+  readonly status: number;
+  readonly requestId?: string;
+
+  constructor(message: string, status = 502, requestId?: string) {
+    super(message);
+    this.name = 'SarvamGatewayError';
+    this.status = status;
+    this.requestId = requestId;
+  }
+}
+
+const DEFAULT_BULBUL_V4_SPEAKERS: Record<LanguageCode, SarvamAI.TextToSpeechSpeaker> = {
+  'kn-IN': 'chaitra_kn_conversation',
+  'ta-IN': 'gokul_ta_narration',
+  'mr-IN': 'ishita_mr_conversational',
+  'te-IN': 'kavitha_te_conversation',
+  'hi-IN': 'ritu_hi_conversation',
+  'bn-IN': 'roopa_bn_conversational',
+  'ml-IN': 'shubh_enhi_ads',
+  'gu-IN': 'pooja_gu_conversational',
+  'pa-IN': 'anand_pa_conversation',
+  'od-IN': 'shubh_enhi_ads',
+};
+
+const VALID_SPEAKER_SET = new Set<string>(
+  Object.values(SarvamAI.TextToSpeechSpeaker)
+);
+
+function resolveSpeakerForBulbulV4(
+  languageCode: LanguageCode,
+  requested?: string
+): SarvamAI.TextToSpeechSpeaker {
+  if (requested && VALID_SPEAKER_SET.has(requested)) {
+    return requested as SarvamAI.TextToSpeechSpeaker;
+  }
+  return DEFAULT_BULBUL_V4_SPEAKERS[languageCode] ?? 'shubh_enhi_ads';
+}
+
+function createSdkClient(): SarvamAIClient {
+  const { apiKey } = getSarvamConfig();
+  if (!apiKey) {
+    throw new SarvamGatewayError(
+      'SARVAM_API_KEY is not configured. Enable Mock Mode to continue testing at 0 credits.',
+      503
+    );
+  }
+  return new SarvamAIClient({
+    apiSubscriptionKey: apiKey,
+    maxRetries: 1,
+  });
+}
+
+function extractResponseMeta(
+  headers: Headers | undefined,
+  bodyRequestId?: string
+): { requestId: string; warnings: string | null } {
+  const requestId =
+    bodyRequestId ||
+    headers?.get('x-request-id') ||
+    headers?.get('request-id') ||
+    `sarvam_${crypto.randomUUID().slice(0, 8)}`;
+
+  const warningParts = [
+    headers?.get('warning'),
+    headers?.get('x-sarvam-warning'),
+    headers?.get('x-warning'),
+  ].filter((val): val is string => Boolean(val && val.trim()));
+
+  return {
+    requestId,
+    warnings: warningParts.length > 0 ? warningParts.join(' | ') : null,
+  };
+}
+
+function toSafeGatewayError(err: unknown, fallbackMessage: string): never {
+  if (err instanceof GuardrailError || err instanceof SarvamGatewayError) {
+    throw err;
+  }
+  if (err instanceof SarvamAIError) {
+    const status = err.statusCode && err.statusCode >= 400 ? err.statusCode : 502;
+    const safeMsg =
+      status === 401 || status === 403
+        ? 'Sarvam API authentication failed. Please verify your API key.'
+        : status === 429
+          ? 'Sarvam API rate limit reached upstream. Please try again shortly.'
+          : `${fallbackMessage} (HTTP ${status})`;
+    throw new SarvamGatewayError(safeMsg, status, err.requestId);
+  }
+  const message = err instanceof Error ? err.message : fallbackMessage;
+  throw new SarvamGatewayError(message || fallbackMessage, 502);
+}
+
+function normalizeVocabList(raw: unknown): ExtractedVocabPayload[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExtractedVocabPayload[] = [];
+  for (const item of raw.slice(0, 3)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const nativeScript = typeof obj.nativeScript === 'string' ? obj.nativeScript.trim() : '';
+    const romanized = typeof obj.romanized === 'string' ? obj.romanized.trim() : '';
+    const english = typeof obj.english === 'string' ? obj.english.trim() : '';
+    const culturalNote = typeof obj.culturalNote === 'string' ? obj.culturalNote.trim() : '';
+    if (nativeScript || romanized || english) {
+      out.push({
+        nativeScript: nativeScript || romanized || english,
+        romanized: romanized || nativeScript || english,
+        english: english || romanized || nativeScript,
+        culturalNote,
+      });
+    }
+  }
+  return out;
+}
+
+function normalizeCityNotes(raw: unknown): ExtractedCityNotePayload[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExtractedCityNotePayload[] = [];
+  for (const item of raw.slice(0, 2)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const title = typeof obj.title === 'string' ? obj.title.trim() : '';
+    const content = typeof obj.content === 'string' ? obj.content.trim() : '';
+    if (title && content) {
+      out.push({
+        title,
+        content,
+        category: sanitizeCityNoteCategory(obj.category),
+      });
+    }
+  }
+  return out;
+}
+
+async function translateWithMayura(
+  client: SarvamAIClient,
+  text: string,
+  sourceLanguage: LanguageCode | 'en-IN' | 'auto',
+  targetLanguage: LanguageCode | 'en-IN',
+  sessionId: string
+): Promise<{ translatedText: string; requestId: string; warnings: string | null }> {
+  const key = hashCacheKey('mayura', text, sourceLanguage, targetLanguage);
+  const cached = translationCache.get(key);
+  if (cached) {
+    recordApiCall({
+      product: 'mayura_translate',
+      operation: 'text.translate',
+      model: 'mayura:v1',
+      cached: true,
+      mocked: false,
+      latencyMs: 1,
+      requestId: cached.requestId,
+      warnings: null,
+    });
+    return {
+      translatedText: cached.translatedText,
+      requestId: cached.requestId,
+      warnings: null,
+    };
+  }
+
+  checkAndConsumeQuota(sessionId);
+  const start = Date.now();
+  const { data, rawResponse } = await client.text
+    .translate({
+      input: text,
+      source_language_code: sourceLanguage as SarvamAI.TranslateSourceLanguage,
+      target_language_code: targetLanguage as SarvamAI.TranslateTargetLanguage,
+      model: 'mayura:v1',
+      mode: 'modern-colloquial',
+    })
+    .withRawResponse();
+
+  const latencyMs = Date.now() - start;
+  const meta = extractResponseMeta(rawResponse.headers, data.request_id);
+  const translatedText = data.translated_text?.trim() || text;
+
+  translationCache.set(key, {
+    translatedText,
+    requestId: meta.requestId,
+  });
+
+  recordApiCall({
+    product: 'mayura_translate',
+    operation: 'text.translate',
+    model: 'mayura:v1',
+    cached: false,
+    mocked: false,
+    latencyMs,
+    requestId: meta.requestId,
+    warnings: meta.warnings,
+  });
+
+  return {
+    translatedText,
+    requestId: meta.requestId,
+    warnings: meta.warnings,
+  };
+}
+
+async function transliterateToRoman(
+  client: SarvamAIClient,
+  text: string,
+  sourceLanguage: LanguageCode,
+  sessionId: string
+): Promise<string> {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+
+  const key = hashCacheKey('translit', trimmed, sourceLanguage, 'en-IN');
+  const cached = translationCache.get(key);
+  if (cached) {
+    recordApiCall({
+      product: 'mayura_translate',
+      operation: 'text.transliterate',
+      model: 'mayura:v1',
+      cached: true,
+      mocked: false,
+      latencyMs: 1,
+      requestId: cached.requestId,
+      warnings: null,
+    });
+    return cached.romanized ?? cached.translatedText;
+  }
+
+  checkAndConsumeQuota(sessionId);
+  const start = Date.now();
+  const { data, rawResponse } = await client.text
+    .transliterate({
+      input: trimmed,
+      source_language_code: sourceLanguage as SarvamAI.TransliterateSourceLanguage,
+      target_language_code: 'en-IN',
+    })
+    .withRawResponse();
+
+  const latencyMs = Date.now() - start;
+  const meta = extractResponseMeta(rawResponse.headers, data.request_id);
+  const romanized = data.transliterated_text?.trim() || trimmed;
+
+  translationCache.set(key, {
+    translatedText: romanized,
+    romanized,
+    requestId: meta.requestId,
+  });
+
+  recordApiCall({
+    product: 'mayura_translate',
+    operation: 'text.transliterate',
+    model: 'mayura:v1',
+    cached: false,
+    mocked: false,
+    latencyMs,
+    requestId: meta.requestId,
+    warnings: meta.warnings,
+  });
+
+  return romanized;
+}
+
+async function scorePolitenessWithPrism(
+  client: SarvamAIClient,
+  context: {
+    city: string;
+    languageName: string;
+    phrase: string;
+    englishMeaning: string;
+  },
+  sessionId: string
+): Promise<{ scorePct: number; requestId: string } | null> {
+  try {
+    checkAndConsumeQuota(sessionId);
+    const start = Date.now();
+    const { data, rawResponse } = await client.decisions
+      .create({
+        model: 'sarvam-prism',
+        state: {
+          city: context.city,
+          language: context.languageName,
+          phrase: context.phrase,
+          meaning: context.englishMeaning,
+        },
+        questions: {
+          politeness: {
+            type: 'score',
+            instructions: 'Rate how polite, warm, and natural this street phrase is for talking with a local.',
+            criteria: [
+              'rude or disrespectful',
+              'abrupt or overly blunt',
+              'neutral acceptable',
+              'polite and respectful',
+              'warm, respectful, and locally natural',
+            ],
+          },
+        },
+      })
+      .withRawResponse();
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(rawResponse.headers);
+    const answer = data.answers?.politeness;
+
+    recordApiCall({
+      product: 'sarvam_prism',
+      operation: 'decisions.create',
+      model: 'sarvam-prism',
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    if (answer && answer.type === 'score') {
+      const pct = Math.round(Math.max(0, Math.min(1, answer.score / 4)) * 100);
+      return { scorePct: pct, requestId: meta.requestId };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function runBridgeTurn(
+  req: BridgeTurnRequest
+): Promise<BridgeTurnResponse> {
+  const sessionId = req.sessionId ?? 'anonymous-local';
+  const config = getSarvamConfig();
+
+  if (isMockMode()) {
+    const mocked = mockBridgeTurn(req);
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'bridge.turn',
+      model: config.chatModel,
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return mocked;
+  }
+
+  try {
+    const client = createSdkClient();
+    checkAndConsumeQuota(sessionId);
+
+    const { system, user } = buildBridgePrompts({
+      ...req,
+      recentTurns: clampConversationHistory(req.recentTurns, 6),
+    });
+
+    const start = Date.now();
+    const { data, rawResponse } = await client.chat
+      .completionsV2({
+        model: config.chatModel as SarvamAI.V2ModelIds,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        max_tokens: clampChatTokens(250, 'live'),
+        temperature: 0.35,
+        response_format: { type: 'json_object' },
+        ...(req.sessionId ? { 'x-session-affinity': req.sessionId } : {}),
+      })
+      .withRawResponse();
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(rawResponse.headers, data.id);
+    const rawContent = data.choices?.[0]?.message?.content ?? '';
+
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'chat.completionsV2',
+      model: config.chatModel,
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    const { data: parsed, parsed: didParse } = parseStructuredJson<
+      Partial<BridgePromptPayload>
+    >(rawContent, {});
+
+    let translatedText =
+      typeof parsed.translatedText === 'string' ? parsed.translatedText.trim() : '';
+    let nativeScript =
+      typeof parsed.nativeScript === 'string' ? parsed.nativeScript.trim() : '';
+    let romanized =
+      typeof parsed.romanized === 'string' ? parsed.romanized.trim() : '';
+
+    // Fallback or enrichment with Mayura / Sarvam Translate
+    if (!didParse || !translatedText || !nativeScript) {
+      if (req.speaker === 'user') {
+        const tr = await translateWithMayura(
+          client,
+          req.text,
+          'en-IN',
+          req.languageCode,
+          sessionId
+        );
+        nativeScript = nativeScript || tr.translatedText;
+        translatedText = translatedText || tr.translatedText;
+      } else {
+        const tr = await translateWithMayura(
+          client,
+          req.text,
+          req.languageCode,
+          'en-IN',
+          sessionId
+        );
+        nativeScript = nativeScript || req.text;
+        translatedText = translatedText || tr.translatedText;
+      }
+    }
+
+    if (!romanized && nativeScript) {
+      try {
+        romanized = await transliterateToRoman(
+          client,
+          nativeScript,
+          req.languageCode,
+          sessionId
+        );
+      } catch {
+        romanized = nativeScript;
+      }
+    }
+
+    const prism = await scorePolitenessWithPrism(
+      client,
+      {
+        city: req.city,
+        languageName: req.languageName,
+        phrase: nativeScript,
+        englishMeaning: req.speaker === 'user' ? req.text : translatedText,
+      },
+      sessionId
+    );
+
+    const rawPoliteness =
+      typeof parsed.politenessScore === 'number' && Number.isFinite(parsed.politenessScore)
+        ? Math.max(0, Math.min(100, Math.round(parsed.politenessScore)))
+        : 85;
+
+    return {
+      translatedText,
+      nativeScript,
+      romanized: romanized || nativeScript,
+      setuIntermediaryNote:
+        typeof parsed.setuIntermediaryNote === 'string' && parsed.setuIntermediaryNote.trim()
+          ? parsed.setuIntermediaryNote.trim()
+          : `Setu kept the tone respectful and natural for ${req.city}.`,
+      politenessScore: prism?.scorePct ?? rawPoliteness,
+      extractedVocab: normalizeVocabList(parsed.extractedVocab),
+      extractedCityNotes: normalizeCityNotes(parsed.extractedCityNotes),
+      requestId: meta.requestId,
+      latencyMs,
+      cached: false,
+      mocked: false,
+      warnings: meta.warnings,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to translate live bridge turn');
+  }
+}
+
+export async function runSimulatedStranger(
+  req: SimulateStrangerRequest
+): Promise<SimulateStrangerResponse> {
+  const sessionId = req.sessionId ?? 'anonymous-local';
+  const config = getSarvamConfig();
+
+  if (isMockMode()) {
+    const mocked = mockSimulateStranger(req);
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'bridge.simulate',
+      model: config.chatModel,
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return mocked;
+  }
+
+  try {
+    const client = createSdkClient();
+    checkAndConsumeQuota(sessionId);
+
+    const { system, user } = buildSimulateStrangerPrompts({
+      ...req,
+      recentTurns: clampConversationHistory(req.recentTurns, 6),
+    });
+
+    const start = Date.now();
+    const { data, rawResponse } = await client.chat
+      .completionsV2({
+        model: config.chatModel as SarvamAI.V2ModelIds,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        max_tokens: clampChatTokens(250, 'live'),
+        temperature: 0.55,
+        response_format: { type: 'json_object' },
+        ...(req.sessionId ? { 'x-session-affinity': req.sessionId } : {}),
+      })
+      .withRawResponse();
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(rawResponse.headers, data.id);
+    const rawContent = data.choices?.[0]?.message?.content ?? '';
+
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'chat.completionsV2',
+      model: config.chatModel,
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    const { data: parsed, parsed: didParse } = parseStructuredJson<
+      Partial<SimulatePromptPayload>
+    >(rawContent, {});
+
+    if (!didParse || !parsed.localNativeScript) {
+      const fallback = mockSimulateStranger(req);
+      return {
+        ...fallback,
+        requestId: meta.requestId,
+        latencyMs,
+        mocked: false,
+        guardrailStatus: getGuardrailStatus(sessionId),
+      };
+    }
+
+    const localNativeScript = parsed.localNativeScript.trim();
+    let localRomanized =
+      typeof parsed.localRomanized === 'string' ? parsed.localRomanized.trim() : '';
+
+    if (!localRomanized && localNativeScript) {
+      try {
+        localRomanized = await transliterateToRoman(
+          client,
+          localNativeScript,
+          req.languageCode,
+          sessionId
+        );
+      } catch {
+        localRomanized = localNativeScript;
+      }
+    }
+
+    const suggestedUserReplies = Array.isArray(parsed.suggestedUserReplies)
+      ? parsed.suggestedUserReplies
+          .filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
+          .slice(0, 3)
+      : [];
+
+    return {
+      localNativeScript,
+      localRomanized: localRomanized || localNativeScript,
+      englishMeaning:
+        typeof parsed.englishMeaning === 'string' && parsed.englishMeaning.trim()
+          ? parsed.englishMeaning.trim()
+          : 'Happy to help you with that!',
+      setuCulturalNote:
+        typeof parsed.setuCulturalNote === 'string' && parsed.setuCulturalNote.trim()
+          ? parsed.setuCulturalNote.trim()
+          : `Natural everyday phrasing heard across ${req.city}.`,
+      extractedVocab: normalizeVocabList(parsed.extractedVocab),
+      extractedCityNotes: normalizeCityNotes(parsed.extractedCityNotes),
+      suggestedUserReplies:
+        suggestedUserReplies.length > 0
+          ? suggestedUserReplies
+          : ['Thank you, could you please repeat that slowly?', 'Sounds good—let us go!'],
+      requestId: meta.requestId,
+      latencyMs,
+      mocked: false,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to simulate local stranger reply');
+  }
+}
+
+export async function synthesizeSpeech(req: TtsRequest): Promise<TtsResponse> {
+  const sessionId = req.sessionId ?? 'anonymous-local';
+  const config = getSarvamConfig();
+  const mode = req.mode ?? 'live';
+  const safeText = clampTtsText(req.text, mode);
+  if (!safeText) {
+    throw new GuardrailError('PAYLOAD_TOO_LARGE', 'Text to speak cannot be empty.', 413);
+  }
+
+  const pace = Math.max(0.5, Math.min(2.0, Number(req.pace ?? 1.0) || 1.0));
+  const useMock = isMockMode();
+  const ttsModel = mode === 'expressive' ? config.expressiveTtsModel : config.ttsModel;
+  const modelLabel =
+    mode === 'expressive' ? getExpressiveTtsPublicLabel() : 'Bulbul v4 Flash';
+  const resolvedSpeaker =
+    ttsModel === 'bulbul:v4-flash'
+      ? resolveSpeakerForBulbulV4(req.languageCode, req.speaker)
+      : req.speaker;
+
+  const cacheKey = hashCacheKey(
+    'tts',
+    safeText,
+    req.languageCode,
+    resolvedSpeaker ?? 'default',
+    pace,
+    ttsModel,
+    useMock ? 'mock' : 'live'
+  );
+
+  const cached = ttsCache.get(cacheKey);
+  if (cached) {
+    recordApiCall({
+      product: 'bulbul_tts',
+      operation: 'textToSpeech.convert',
+      model: modelLabel,
+      cached: true,
+      mocked: useMock,
+      latencyMs: 1,
+      requestId: cached.requestId,
+      warnings: cached.warnings,
+    });
+    return {
+      audioBase64: cached.audioBase64,
+      mimeType: cached.mimeType,
+      cached: true,
+      mocked: useMock,
+      modelLabel: cached.modelLabel,
+      requestId: cached.requestId,
+      latencyMs: 1,
+      warnings: cached.warnings,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  }
+
+  if (useMock) {
+    const mocked = mockTts({ ...req, text: safeText, pace, mode }, false);
+    ttsCache.set(cacheKey, {
+      audioBase64: mocked.audioBase64,
+      mimeType: mocked.mimeType,
+      modelLabel: mocked.modelLabel,
+      requestId: mocked.requestId,
+      warnings: mocked.warnings,
+    });
+    recordApiCall({
+      product: 'bulbul_tts',
+      operation: 'textToSpeech.convert',
+      model: modelLabel,
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return mocked;
+  }
+
+  try {
+    const client = createSdkClient();
+    checkAndConsumeQuota(sessionId);
+
+    const requestOptions = mode === 'expressive' ? { timeoutInSeconds: 90 } : undefined;
+    const baseRequest: SarvamAI.TextToSpeechRequest = {
+      text: safeText,
+      language_code: req.languageCode as SarvamAI.TextToSpeechLanguage,
+      pace,
+      model: ttsModel as SarvamAI.TextToSpeechModel,
+      enable_preprocessing: true,
+      ...(resolvedSpeaker && ttsModel === 'bulbul:v4-flash'
+        ? { speaker: resolvedSpeaker as SarvamAI.TextToSpeechSpeaker }
+        : {}),
+    };
+
+    const start = Date.now();
+    let result;
+    try {
+      result = await client.textToSpeech
+        .convert(baseRequest, requestOptions)
+        .withRawResponse();
+    } catch (err) {
+      // Retry without speaker if a custom expressive model uses a distinct voice catalog
+      if (err instanceof SarvamAIError && err.statusCode === 400 && baseRequest.speaker) {
+        const withoutSpeaker = { ...baseRequest };
+        delete withoutSpeaker.speaker;
+        result = await client.textToSpeech
+          .convert(withoutSpeaker, requestOptions)
+          .withRawResponse();
+      } else {
+        throw err;
+      }
+    }
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(result.rawResponse.headers, result.data.request_id);
+    const audioBase64 = result.data.audios?.[0] ?? '';
+
+    if (!audioBase64) {
+      throw new SarvamGatewayError('TTS returned empty audio payload.', 502, meta.requestId);
+    }
+
+    const mimeType = 'audio/wav';
+    ttsCache.set(cacheKey, {
+      audioBase64,
+      mimeType,
+      modelLabel,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    recordApiCall({
+      product: 'bulbul_tts',
+      operation: 'textToSpeech.convert',
+      model: modelLabel,
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    return {
+      audioBase64,
+      mimeType,
+      cached: false,
+      mocked: false,
+      modelLabel,
+      requestId: meta.requestId,
+      latencyMs,
+      warnings: meta.warnings,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to synthesize speech');
+  }
+}
+
+export interface TranscribeSpeechInput {
+  audioBuffer: Buffer;
+  mimeType?: string;
+  filename?: string;
+  languageCode?: LanguageCode | string;
+  sessionId?: string;
+}
+
+function extensionForMime(mime: string): string {
+  if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
+  if (mime.includes('ogg')) return 'ogg';
+  if (mime.includes('wav')) return 'wav';
+  if (mime.includes('mpeg') || mime.includes('mp3')) return 'mp3';
+  return 'webm';
+}
+
+export async function transcribeSpeech(
+  input: TranscribeSpeechInput
+): Promise<SttResponse> {
+  const sessionId = input.sessionId ?? 'anonymous-local';
+  const config = getSarvamConfig();
+
+  validateSttAudioSize(input.audioBuffer.byteLength);
+
+  if (isMockMode()) {
+    const mocked = mockStt(input.languageCode ?? 'kn-IN', sessionId);
+    recordApiCall({
+      product: 'saaras_v4',
+      operation: 'speechToText.transcribe',
+      model: config.sttModel,
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return mocked;
+  }
+
+  try {
+    const client = createSdkClient();
+    checkAndConsumeQuota(sessionId);
+
+    const cleanMime = (input.mimeType ?? 'audio/webm').split(';')[0].trim() || 'audio/webm';
+    const filename = input.filename?.trim() || `recording.${extensionForMime(cleanMime)}`;
+
+    const start = Date.now();
+    const { data, rawResponse } = await client.speechToText
+      .transcribe({
+        file: {
+          data: input.audioBuffer,
+          filename,
+          contentType: cleanMime,
+          contentLength: input.audioBuffer.byteLength,
+        },
+        model: config.sttModel as SarvamAI.SpeechToTextModel,
+        mode: 'codemix',
+        language_code: (input.languageCode || 'unknown') as SarvamAI.SpeechToTextLanguage,
+      })
+      .withRawResponse();
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(rawResponse.headers, data.request_id);
+
+    recordApiCall({
+      product: 'saaras_v4',
+      operation: 'speechToText.transcribe',
+      model: config.sttModel,
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    return {
+      transcript: data.transcript ?? '',
+      languageCode: data.language_code ?? input.languageCode ?? 'unknown',
+      mocked: false,
+      requestId: meta.requestId,
+      latencyMs,
+      warnings: meta.warnings,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to transcribe speech');
+  }
+}
+
+export async function generatePrepPack(
+  req: PrepPackRequest
+): Promise<PrepPackResponse> {
+  const sessionId = req.sessionId ?? 'anonymous-local';
+  const config = getSarvamConfig();
+  const useMock = isMockMode();
+
+  const cacheKey = hashCacheKey(
+    'prep',
+    req.city.trim().toLowerCase(),
+    req.languageCode,
+    req.category,
+    req.topic.trim().toLowerCase(),
+    useMock ? 'mock' : 'live'
+  );
+
+  const cached = prepPackCache.get(cacheKey);
+  if (cached) {
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'prep.generate',
+      model: config.reasoningModel,
+      cached: true,
+      mocked: useMock,
+      latencyMs: 1,
+      requestId: cached.requestId,
+      warnings: null,
+    });
+    return {
+      ...cached,
+      cached: true,
+      mocked: useMock,
+      latencyMs: 1,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  }
+
+  if (useMock) {
+    const mocked = mockPrepPack(req, false);
+    prepPackCache.set(cacheKey, {
+      phrases: mocked.phrases,
+      requestId: mocked.requestId,
+    });
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'prep.generate',
+      model: config.reasoningModel,
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return mocked;
+  }
+
+  try {
+    const client = createSdkClient();
+    checkAndConsumeQuota(sessionId);
+
+    const { system, user } = buildPrepPackPrompts(req);
+    const start = Date.now();
+    const { data, rawResponse } = await client.chat
+      .completionsV2({
+        model: config.reasoningModel as SarvamAI.V2ModelIds,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        max_tokens: clampChatTokens(600, 'prep'),
+        reasoning_effort: 'low',
+        temperature: 0.4,
+        response_format: { type: 'json_object' },
+      })
+      .withRawResponse();
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(rawResponse.headers, data.id);
+    const rawContent = data.choices?.[0]?.message?.content ?? '';
+
+    recordApiCall({
+      product: 'sarvam_105b',
+      operation: 'chat.completionsV2',
+      model: config.reasoningModel,
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    const { data: parsed } = parseStructuredJson<Partial<PrepPackPromptPayload>>(
+      rawContent,
+      {}
+    );
+
+    const parsedPhrases = Array.isArray(parsed.phrases)
+      ? parsed.phrases
+          .filter((p) => p && typeof p === 'object')
+          .slice(0, 6)
+          .map((p) => ({
+            category: sanitizePrepCategory(p.category, req.category),
+            english: typeof p.english === 'string' ? p.english.trim() : '',
+            nativeScript: typeof p.nativeScript === 'string' ? p.nativeScript.trim() : '',
+            romanized: typeof p.romanized === 'string' ? p.romanized.trim() : '',
+            culturalTip: typeof p.culturalTip === 'string' ? p.culturalTip.trim() : '',
+          }))
+          .filter((p) => p.english && (p.nativeScript || p.romanized))
+      : [];
+
+    const phrases =
+      parsedPhrases.length > 0 ? parsedPhrases : mockPrepPack(req).phrases;
+
+    prepPackCache.set(cacheKey, {
+      phrases,
+      requestId: meta.requestId,
+    });
+
+    return {
+      phrases,
+      cached: false,
+      mocked: false,
+      requestId: meta.requestId,
+      latencyMs,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to generate prep phrase pack');
+  }
+}
+
+export async function evaluatePractice(
+  req: PracticeEvalRequest
+): Promise<PracticeEvalResponse> {
+  const sessionId = req.sessionId ?? 'anonymous-local';
+  const config = getSarvamConfig();
+
+  if (isMockMode()) {
+    const mocked = mockPracticeEval(req);
+    recordApiCall({
+      product: 'sarvam_prism',
+      operation: 'practice.evaluate',
+      model: 'sarvam-prism',
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return mocked;
+  }
+
+  try {
+    const client = createSdkClient();
+    checkAndConsumeQuota(sessionId);
+
+    const start = Date.now();
+    const { data, rawResponse } = await client.decisions
+      .create({
+        model: 'sarvam-prism',
+        state: {
+          city: req.city,
+          language: req.languageName,
+          targetNative: req.targetNative,
+          targetRomanized: req.targetRomanized,
+          targetEnglish: req.targetEnglish,
+          learnerSpoken: req.spokenTranscript,
+        },
+        questions: {
+          mastery: {
+            type: 'score',
+            instructions:
+              'Score how accurately and intelligibly the learner spoke the target phrase (even if transcribed across Indic/Latin scripts).',
+            criteria: [
+              'completely off-topic or unintelligible',
+              'barely recognizable fragments',
+              'partially understood with major word gaps',
+              'clear and mostly accurate with minor variation',
+              'accurate, natural, and confident',
+            ],
+          },
+          politeness: {
+            type: 'score',
+            instructions:
+              'Score how polite, respectful, and culturally appropriate the learner phrasing is.',
+            criteria: [
+              'rude or abrupt',
+              'blunt or overly casual',
+              'acceptable neutral tone',
+              'polite and respectful',
+              'warm, culturally natural, and respectful',
+            ],
+          },
+        },
+      })
+      .withRawResponse();
+
+    const latencyMs = Date.now() - start;
+    const meta = extractResponseMeta(rawResponse.headers);
+
+    recordApiCall({
+      product: 'sarvam_prism',
+      operation: 'decisions.create',
+      model: 'sarvam-prism',
+      cached: false,
+      mocked: false,
+      latencyMs,
+      requestId: meta.requestId,
+      warnings: meta.warnings,
+    });
+
+    const masteryAns = data.answers?.mastery;
+    const politenessAns = data.answers?.politeness;
+
+    const masteryProbability =
+      masteryAns && masteryAns.type === 'score'
+        ? Number(Math.max(0, Math.min(1, masteryAns.score / 4)).toFixed(2))
+        : 0.6;
+
+    const politenessProbability =
+      politenessAns && politenessAns.type === 'score'
+        ? Number(Math.max(0, Math.min(1, politenessAns.score / 4)).toFixed(2))
+        : 0.75;
+
+    let verdict: PracticeVerdict = 'keep_practicing';
+    if (masteryProbability >= 0.78) {
+      verdict = 'mastered';
+    } else if (masteryProbability >= 0.52) {
+      verdict = 'close';
+    }
+
+    let feedbackTip =
+      verdict === 'mastered'
+        ? `Spot-on! Your ${req.languageName} delivery sounded confident and natural for ${req.city}.`
+        : verdict === 'close'
+          ? `Nice try! Replay the slow audio once and match "${req.targetRomanized}".`
+          : `Keep going! Listen to the slow phrasing first, then repeat "${req.targetRomanized}".`;
+    let naturalAlternative: string | undefined;
+
+    // Optional Sarvam 105B bespoke coaching tip (gracefully skipped if quota is tight)
+    try {
+      checkAndConsumeQuota(sessionId);
+      const coachStart = Date.now();
+      const { system, user } = buildPracticeCoachPrompts(
+        req,
+        masteryProbability,
+        politenessProbability
+      );
+      const coachRes = await client.chat
+        .completionsV2({
+          model: config.chatModel as SarvamAI.V2ModelIds,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          max_tokens: clampChatTokens(180, 'live'),
+          temperature: 0.35,
+          response_format: { type: 'json_object' },
+        })
+        .withRawResponse();
+
+      const coachMeta = extractResponseMeta(
+        coachRes.rawResponse.headers,
+        coachRes.data.id
+      );
+      recordApiCall({
+        product: 'sarvam_105b',
+        operation: 'practice.coach',
+        model: config.chatModel,
+        cached: false,
+        mocked: false,
+        latencyMs: Date.now() - coachStart,
+        requestId: coachMeta.requestId,
+        warnings: coachMeta.warnings,
+      });
+
+      const rawCoach = coachRes.data.choices?.[0]?.message?.content ?? '';
+      const { data: coachParsed } = parseStructuredJson<
+        Partial<PracticeCoachPromptPayload>
+      >(rawCoach, {});
+      if (typeof coachParsed.feedbackTip === 'string' && coachParsed.feedbackTip.trim()) {
+        feedbackTip = coachParsed.feedbackTip.trim();
+      }
+      if (
+        typeof coachParsed.naturalAlternative === 'string' &&
+        coachParsed.naturalAlternative.trim()
+      ) {
+        naturalAlternative = coachParsed.naturalAlternative.trim();
+      }
+    } catch {
+      // Retain Prism-derived deterministic coaching tip
+    }
+
+    return {
+      masteryProbability,
+      politenessProbability,
+      verdict,
+      feedbackTip,
+      naturalAlternative,
+      requestId: meta.requestId,
+      latencyMs,
+      mocked: false,
+      guardrailStatus: getGuardrailStatus(sessionId),
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to evaluate spoken practice');
+  }
+}

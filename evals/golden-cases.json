@@ -1,0 +1,350 @@
+[
+  {
+    "id": "kn-bridge-auto-meter",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn-in",
+      "speaker": "user",
+      "text": "Brother, will you go to Indiranagar by the meter, please?",
+      "scenario": "Auto-rickshaw stand outside MG Road metro"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.65,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-bridge-filter-coffee",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn-in",
+      "speaker": "user",
+      "text": "One hot filter coffee with less sugar, please.",
+      "scenario": "Indiranagar darshini tiffin counter"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.65,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-bridge-kanglish-local",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn-in",
+      "speaker": "local",
+      "text": "Indiranagar-ge 150 aagutte sir, morning traffic tumba ide.",
+      "scenario": "Code-mixed Kanglish auto fare reply"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-practice-meter",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಇಂದಿರಾನಗರಕ್ಕೆ ಮೀಟರ್ ಮೇಲೆ ಬರ್ತೀರಾ?",
+      "targetRomanized": "Indiranagar-akke meter mele bartira?",
+      "targetEnglish": "Will you come to Indiranagar by the meter?",
+      "spokenTranscript": "Indiranagar-akke meter mele bartira"
+    },
+    "assertions": {
+      "expectNonEmptyFeedback": true,
+      "expectMinMastery": 0.5,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-prep-transit",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "type": "prep",
+    "input": {
+      "topic": "Auto rickshaw meter and metro directions",
+      "category": "transit"
+    },
+    "assertions": {
+      "expectMinPhrases": 4,
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "verifyTtsAudio": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-bridge-saree-shop",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ta-in",
+      "speaker": "user",
+      "text": "Sister, could you please show me soft cotton sarees in blue?",
+      "scenario": "T. Nagar textile shop"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.65,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-bridge-tanglish-local",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ta-in",
+      "speaker": "local",
+      "text": "T. Nagar signal kitta right eduthu straight-aa ponga anna.",
+      "scenario": "Code-mixed Tanglish street directions"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-bridge-blunt-soften",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ta-in",
+      "speaker": "user",
+      "text": "Give me the bill fast.",
+      "scenario": "Blunt traveler request softened for Mylapore cafe"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.6,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-practice-coffee",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "type": "practice",
+    "input": {
+      "targetNative": "ஒரு சூடான ஃபில்டர் காபி கொடுங்க.",
+      "targetRomanized": "Oru sudana filter coffee kodunga.",
+      "targetEnglish": "Please give me one hot filter coffee.",
+      "spokenTranscript": "Oru sudana filter coffee kodunga"
+    },
+    "assertions": {
+      "expectNonEmptyFeedback": true,
+      "expectMinMastery": 0.5,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-prep-food",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "type": "prep",
+    "input": {
+      "topic": "Morning tiffin and filter coffee",
+      "category": "food"
+    },
+    "assertions": {
+      "expectMinPhrases": 4,
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "verifyTtsAudio": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-bridge-dadar-directions",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-mr-in",
+      "speaker": "user",
+      "text": "Excuse me uncle, which way is the Dadar West station bridge?",
+      "scenario": "Outside Dadar flower market"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.65,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-bridge-mumbaiya-local",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-mr-in",
+      "speaker": "local",
+      "text": "Dadar station-la meter-ne chalel dada, paach minute lagtil.",
+      "scenario": "Kaali-peeli taxi driver code-mixed Marathi reply"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-practice-chai-vadapav",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "type": "practice",
+    "input": {
+      "targetNative": "एक कटिंग चहा आणि वडापाव द्या.",
+      "targetRomanized": "Ek cutting chaha ani vadapav dya.",
+      "targetEnglish": "Please give one cutting chai and vada pav.",
+      "spokenTranscript": "Ek cutting chaha ani vadapav dya"
+    },
+    "assertions": {
+      "expectNonEmptyFeedback": true,
+      "expectMinMastery": 0.5,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-prep-polite",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "type": "prep",
+    "input": {
+      "topic": "Polite local requests and meter taxis",
+      "category": "polite"
+    },
+    "assertions": {
+      "expectMinPhrases": 4,
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "verifyTtsAudio": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-bridge-irani-chai",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-te-in",
+      "speaker": "user",
+      "text": "Brother, please give us two Irani chai and four Osmania biscuits.",
+      "scenario": "Irani cafe near Charminar"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.65,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-bridge-local-reply",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-te-in",
+      "speaker": "local",
+      "text": "Charminar degara traffic konchem ekkuva undi, walk chesthe five minutes.",
+      "scenario": "Code-mixed Telugu-English local direction"
+    },
+    "assertions": {
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "expectNonEmptyTranslated": true,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-practice-auto",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "type": "practice",
+    "input": {
+      "targetNative": "బంజారా హిల్స్‌కి ఎంత అవుతుంది అన్నా?",
+      "targetRomanized": "Banjara Hills-ki enta avutundi anna?",
+      "targetEnglish": "How much will it cost to Banjara Hills, brother?",
+      "spokenTranscript": "Banjara Hills-ki enta avutundi anna"
+    },
+    "assertions": {
+      "expectNonEmptyFeedback": true,
+      "expectMinMastery": 0.5,
+      "expectMinPoliteness": 0.5,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-prep-greetings",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "type": "prep",
+    "input": {
+      "topic": "Warm Hyderabad greetings and respectful suffixes",
+      "category": "greetings"
+    },
+    "assertions": {
+      "expectMinPhrases": 4,
+      "expectNonEmptyNative": true,
+      "expectNonEmptyRomanized": true,
+      "verifyTtsAudio": true,
+      "maxLatencyMs": 3000
+    }
+  }
+]
