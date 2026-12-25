@@ -96,14 +96,22 @@ export function LeisureMode({
     diary.encounters[0]?.id ?? null
   );
 
-  // Sync selected vocab when switching diaries
+  // Sync selected vocab & reset drill state ONLY when switching to a different diary
   useEffect(() => {
     setSelectedVocabId(diary.vocab[0]?.id ?? '');
     setEvalResult(null);
     setEvalFeedbackSent(null);
     setSpokenInput('');
     setExpandedEncounterId(diary.encounters[0]?.id ?? null);
-  }, [diary.id, diary.vocab, diary.encounters]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diary.id]);
+
+  // Ensure selectedVocabId stays valid if vocab list changes (without clearing evalResult)
+  useEffect(() => {
+    if (diary.vocab.length > 0 && !diary.vocab.some((v) => v.id === selectedVocabId)) {
+      setSelectedVocabId(diary.vocab[0].id);
+    }
+  }, [diary.vocab, selectedVocabId]);
 
   useEffect(() => {
     return () => {

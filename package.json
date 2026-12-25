@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "next lint",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:live": "E2E_BASE_URL=https://lets-talk-sable-pi.vercel.app playwright test --grep @smoke",
     "eval": "npx tsx evals/run-eval.ts"
   },
   "dependencies": {
@@ -19,6 +21,7 @@
     "sarvamai": "^1.1.25"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.1.7",
     "@types/node": "^22.15.18",
     "@types/react": "^19.1.4",

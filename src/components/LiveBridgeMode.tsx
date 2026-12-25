@@ -806,7 +806,11 @@ export function LiveBridgeMode({
                   <div className="flex items-center gap-2 text-stone-600">
                     {typeof turn.politenessScore === 'number' && (
                       <span className="rounded-md bg-stone-100 px-2 py-0.5 font-medium text-stone-800">
-                        Tone {Math.round(turn.politenessScore * 100)}%
+                        Tone{' '}
+                        {turn.politenessScore <= 1
+                          ? Math.round(turn.politenessScore * 100)
+                          : Math.round(turn.politenessScore)}
+                        %
                       </span>
                     )}
                     {typeof turn.latencyMs === 'number' && <span>{turn.latencyMs}ms</span>}
