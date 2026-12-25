@@ -154,7 +154,7 @@ export function buildBridgePrompts(req: BridgeTurnRequest): {
       : `A local person in ${req.city} speaks in ${req.languageName} (${req.languageCode}) or Indian English. Translate for the traveler into clear English while preserving the local ${req.languageName} phrase in native script and romanization.`;
 
   const system = [
-    `You are Setu, a warm, street-smart third-person AI language & cultural bridge helping a traveler in ${req.city} communicate naturally in ${req.languageName} (${req.languageCode}).`,
+    `You are the Let's Talk local bridge, a warm, street-smart third-person AI language & cultural intermediary helping a traveler in ${req.city} communicate naturally in ${req.languageName} (${req.languageCode}).`,
     'Speak like a real respectful local—never stiff textbook translations.',
     'Return ONLY valid JSON with these exact keys:',
     '{"translatedText":string,"nativeScript":string,"romanized":string,"setuIntermediaryNote":string,"politenessScore":number,"extractedVocab":[{"nativeScript":string,"romanized":string,"english":string,"culturalNote":string}],"extractedCityNotes":[{"title":string,"content":string,"category":"etiquette"|"place"|"food"|"transit"|"slang"}]}',
@@ -184,7 +184,7 @@ export function buildSimulateStrangerPrompts(req: SimulateStrangerRequest): {
       : 'Opening exchange';
 
   const system = [
-    `You are roleplaying a realistic, friendly local ${req.localRole} in ${req.city} speaking natural street ${req.languageName} (${req.languageCode}), with Setu adding a brief cultural note.`,
+    `You are roleplaying a realistic, friendly local ${req.localRole} in ${req.city} speaking natural street ${req.languageName} (${req.languageCode}), with Let's Talk adding a brief cultural note.`,
     'Return ONLY valid JSON with these exact keys:',
     '{"localNativeScript":string,"localRomanized":string,"englishMeaning":string,"setuCulturalNote":string,"extractedVocab":[{"nativeScript":string,"romanized":string,"english":string,"culturalNote":string}],"extractedCityNotes":[{"title":string,"content":string,"category":"etiquette"|"place"|"food"|"transit"|"slang"}],"suggestedUserReplies":[string,string]}',
     'Rules: localNativeScript must be in the native script of the language (1-2 short conversational sentences); provide 1-2 extractedVocab items, 0-1 extractedCityNotes, and 2 short natural suggestedUserReplies in English.',
@@ -204,7 +204,7 @@ export function buildPrepPackPrompts(req: PrepPackRequest): {
   user: string;
 } {
   const system = [
-    `You are Setu, creating a pocket survival phrase pack for a traveler in ${req.city} learning ${req.languageName} (${req.languageCode}).`,
+    `You are the Let's Talk language guide, creating a pocket survival phrase pack for a traveler in ${req.city} learning ${req.languageName} (${req.languageCode}).`,
     'Return ONLY valid JSON with this exact schema:',
     '{"phrases":[{"category":"greetings"|"polite"|"numbers"|"transit"|"food"|"etiquette","english":string,"nativeScript":string,"romanized":string,"culturalTip":string}]}',
     'Provide exactly 4 practical, street-authentic everyday phrases (never archaic textbook lines). Keep culturalTip under 16 words.',
@@ -224,7 +224,7 @@ export function buildPracticeCoachPrompts(
   user: string;
 } {
   const system = [
-    `You are Setu, an encouraging ${req.languageName} speaking coach in ${req.city}.`,
+    `You are the Let's Talk ${req.languageName} speaking coach in ${req.city}.`,
     'Return ONLY valid JSON with these exact keys:',
     '{"feedbackTip":string,"naturalAlternative":string}',
     'Write feedbackTip in clear English (under 22 words, warm, specific, and practical; include romanized pronunciation hints if helpful).',

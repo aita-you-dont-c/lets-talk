@@ -1,4 +1,4 @@
-# Setu Diary
+# Let's Talk
 
 A personal **City & Language Diary** with a visible third-person AI voice intermediary that turns real-world street conversations into personalized language and local-culture learning.
 
@@ -7,7 +7,7 @@ A personal **City & Language Diary** with a visible third-person AI voice interm
 Every city you visit gets its own **Diary** (pre-seeded with *Bengaluru — Kannada*, plus 1-tap presets for *Chennai — Tamil*, *Mumbai — Marathi*, *Hyderabad — Telugu*, *Kolkata — Bengali*, *Kochi — Malayalam*, *Delhi — Hindi*, *Ahmedabad — Gujarati*, or any custom city):
 
 1. **Prep Mode (Before Interaction):** Learn essential survival phrases, polite forms, numbers, transit, and etiquette with Slow (`0.75×`) and Normal (`1.0×`) audio playback plus custom topic pack generation.
-2. **Live Bridge Mode (During Interaction):** Visible third-person AI intermediary (**Setu**) translates live between you and a local speaker with voice capture (iOS/Android MIME auto-detection + 20s auto-stop), text fallback, large native script + romanized phonetics, Flip-Screen card, 1-click **Simulated Local Stranger** scenarios, and silent auto-capture of new vocabulary & city notes into your diary.
+2. **Live Bridge Mode (During Interaction):** Visible third-person AI intermediary (**Let's Talk Bridge**) translates live between you and a local speaker with voice capture (iOS/Android MIME auto-detection + 20s auto-stop), text fallback, large native script + romanized phonetics, Flip-Screen card, 1-click **Simulated Local Stranger** scenarios, and silent auto-capture of new vocabulary & city notes into your diary.
 3. **Leisure Mode (Recap & Practice):** Review past encounters, browse your auto-captured phrasebook and city notes, replay audio (slow, normal, or expressive playback using Sarvam's latest TTS model when configured), and practice speaking phrases aloud with calibrated mastery and politeness scoring.
 
 ## Architecture & Guardrails

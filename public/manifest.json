@@ -1,6 +1,6 @@
 {
-  "name": "Setu Diary",
-  "short_name": "Setu Diary",
+  "name": "Let's Talk",
+  "short_name": "Let's Talk",
   "description": "Your personal city and language diary with a live cultural bridge across Indian cities.",
   "start_url": "/",
   "display": "standalone",

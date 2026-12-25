@@ -514,7 +514,7 @@ export async function runBridgeTurn(
       setuIntermediaryNote:
         typeof parsed.setuIntermediaryNote === 'string' && parsed.setuIntermediaryNote.trim()
           ? parsed.setuIntermediaryNote.trim()
-          : `Setu kept the tone respectful and natural for ${req.city}.`,
+          : `Kept the tone respectful and natural for ${req.city}.`,
       politenessScore: prism?.scorePct ?? rawPoliteness,
       extractedVocab: normalizeVocabList(parsed.extractedVocab),
       extractedCityNotes: normalizeCityNotes(parsed.extractedCityNotes),

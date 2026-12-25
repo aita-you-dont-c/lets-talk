@@ -367,7 +367,7 @@ export function LiveBridgeMode({
             `${captureRes.addedNoteCount} city note${captureRes.addedNoteCount > 1 ? 's' : ''}`
           );
         }
-        setCaptureBanner(`Setu auto-saved ${parts.join(' & ')} to your ${diary.city} diary.`);
+        setCaptureBanner(`Auto-saved ${parts.join(' & ')} to your ${diary.city} diary.`);
       }
 
       if (simData.suggestedUserReplies?.length) {
@@ -465,7 +465,7 @@ export function LiveBridgeMode({
             `${captureRes.addedNoteCount} city note${captureRes.addedNoteCount > 1 ? 's' : ''}`
           );
         }
-        setCaptureBanner(`Setu auto-saved ${parts.join(' & ')} to your ${diary.city} diary.`);
+        setCaptureBanner(`Auto-saved ${parts.join(' & ')} to your ${diary.city} diary.`);
       }
 
       onTelemetryRefresh();
@@ -616,7 +616,7 @@ export function LiveBridgeMode({
       }, 1000);
     } catch {
       setStatusError(
-        'Microphone permission was denied or unavailable. Use the text box below to chat with Setu.'
+        "Microphone permission was denied or unavailable. Use the text box below to chat with Let's Talk."
       );
       setIsRecording(false);
     }
@@ -653,7 +653,7 @@ export function LiveBridgeMode({
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold text-stone-900">
-                Setu — Your Local Bridge
+                Let&apos;s Talk · Local Bridge
               </h2>
               <p className="truncate text-xs text-stone-600">
                 English ↔ {diary.languageName} · {activeLocationLabel}
@@ -836,7 +836,7 @@ export function LiveBridgeMode({
                 {/* Setu 3rd-Person Intermediary Note */}
                 {turn.setuIntermediaryNote && (
                   <div className="mt-3 rounded-xl border border-teal-200/80 bg-white/90 px-3 py-2 text-xs leading-relaxed text-stone-800">
-                    <span className="font-bold text-teal-800">Setu:</span>{' '}
+                    <span className="font-bold text-teal-800">Bridge:</span>{' '}
                     {turn.setuIntermediaryNote}
                   </div>
                 )}
@@ -918,7 +918,7 @@ export function LiveBridgeMode({
             <span>
               {isSimulatingStranger
                 ? `${activeLocalRole} is replying…`
-                : 'Setu is translating & capturing new phrases…'}
+                : 'Translating & capturing new phrases…'}
             </span>
           </div>
         )}
@@ -1072,7 +1072,7 @@ export function LiveBridgeMode({
             }`}
           >
             <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-teal-900">
-              {diary.languageName} · Setu Bridge
+              {diary.languageName} · Let&apos;s Talk
             </span>
 
             <p className="font-indic mt-4 text-2xl leading-snug font-bold text-stone-900 sm:text-3xl">

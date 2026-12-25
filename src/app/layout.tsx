@@ -46,15 +46,15 @@ const notoTelugu = Noto_Sans_Telugu({
 });
 
 export const metadata: Metadata = {
-  title: 'Setu Diary — City & Language Companion',
+  title: "Let's Talk — City & Language Diary",
   description:
     'A personal city and language diary with a live third-person cultural bridge across Indian cities.',
-  applicationName: 'Setu Diary',
+  applicationName: "Let's Talk",
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Setu Diary',
+    title: "Let's Talk",
   },
   icons: {
     icon: '/icon.svg',

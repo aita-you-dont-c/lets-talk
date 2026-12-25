@@ -267,7 +267,7 @@ export function SetuDiaryApp() {
               </span>
             </div>
             <p className="truncate text-[11px] text-stone-600">
-              Setu Diary · {activeDiary.vocab.length} phrases
+              Let&apos;s Talk · {activeDiary.vocab.length} phrases
             </p>
           </div>
           <ChevronDown className="h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />
@@ -330,7 +330,7 @@ export function SetuDiaryApp() {
 
       {/* Bottom 3-Stage Loop Navigation */}
       <nav
-        aria-label="Setu Diary stages"
+        aria-label="Let's Talk stages"
         className="grid shrink-0 grid-cols-3 border-t border-stone-200 bg-white px-2 py-1.5"
       >
         {navItems.map((item) => {

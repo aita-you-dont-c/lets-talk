@@ -189,7 +189,7 @@ export function PrepMode({
               {diary.city} Survival Basics
             </h2>
             <p className="mt-0.5 text-xs text-stone-600">
-              Listen slow or normal, then step onto the street with Setu.
+              Listen slow or normal, then step onto the street with Let&apos;s Talk.
             </p>
           </div>
           <button

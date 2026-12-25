@@ -339,7 +339,7 @@ async function main(): Promise<void> {
   const p50 = percentile(latencies, 50);
   const p95 = percentile(latencies, 95);
 
-  console.log('\n=== Setu Diary Golden Eval Report ===');
+  console.log("\n=== Let's Talk Golden Eval Report ===");
   console.log(`Mode           : ${isLive ? 'LIVE (capped)' : 'MOCK / SCHEMA (0 credits)'}`);
   console.log(`Cases Loaded   : ${allCases.length}`);
   console.log(`Cases Evaluated: ${results.length}${stoppedEarly ? ` (stopped at MAX_LIVE_CALLS=${MAX_LIVE_CALLS})` : ''}`);
