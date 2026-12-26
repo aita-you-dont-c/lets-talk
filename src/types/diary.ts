@@ -38,6 +38,7 @@ export interface BridgeTurn {
   originalText: string;
   originalLanguage: string;
   translatedText: string;
+  englishMeaning?: string;
   nativeScript: string;
   romanized: string;
   setuIntermediaryNote: string;
@@ -46,7 +47,11 @@ export interface BridgeTurn {
   latencyMs?: number;
   requestId?: string;
   feedback?: 'up' | 'down';
+  feedbackReason?: string;
   capturedCount?: number;
+  superseded?: boolean;
+  codeMixDetected?: boolean;
+  isCachedChip?: boolean;
 }
 
 export interface VocabItem {
@@ -61,6 +66,8 @@ export interface VocabItem {
   lastPracticedAt?: string;
   sourceEncounterId?: string;
   createdAt: string;
+  isSimulated?: boolean;
+  readySolo?: boolean;
 }
 
 export type CityNoteCategory = 'etiquette' | 'place' | 'food' | 'transit' | 'slang';
@@ -72,6 +79,7 @@ export interface CityNote {
   category: CityNoteCategory;
   sourceEncounterId?: string;
   createdAt: string;
+  isSimulated?: boolean;
 }
 
 export interface Encounter {
@@ -115,6 +123,9 @@ export interface Diary {
   tagline: string;
   createdAt: string;
   updatedAt: string;
+  lastVisitedAt?: string;
+  nativeScriptBadge?: string;
+  pinnedPhraseIds?: string[];
   prepPhrases: PrepPhrase[];
   encounters: Encounter[];
   vocab: VocabItem[];

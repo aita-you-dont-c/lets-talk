@@ -1,13 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --surface-studio: #EFECE6;
-  --surface-paper: #FAF8F5;
-  --surface-card: #FFFFFF;
-  --ink-primary: #1C1917;
-  --ink-secondary: #44403C;
-  --accent-terracotta: #C2410C;
-  --accent-setu: #0F766E;
+  --surface-base: #f5f5f4;
+  --surface-card: #ffffff;
+  --surface-elevated: #ebebea;
+  --surface-inverted: #111111;
+  --ink-primary: #111111;
+  --ink-secondary: #525252;
+  --ink-inverted: #ffffff;
+  --border-subtle: #d4d4d4;
+  --border-strong: #111111;
+  --border-dashed: #737373;
+  --flip-surface-aaa: #ffffff;
+  --flip-ink-aaa: #0a0a0a;
 }
 
 @layer base {
@@ -22,11 +27,12 @@
       "Noto Sans Bengali",
       "Noto Sans Malayalam",
       "Noto Sans Gujarati",
+      ui-sans-serif,
       system-ui,
       -apple-system,
       sans-serif;
     color: var(--ink-primary);
-    background-color: var(--surface-paper);
+    background-color: var(--surface-base);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -35,21 +41,29 @@
     margin: 0;
     min-height: 100dvh;
     font-size: 16px;
-    line-height: 1.5;
+    line-height: 1.45;
     color: var(--ink-primary);
-    background-color: var(--surface-paper);
+    background-color: var(--surface-base);
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
-  select:focus-visible {
-    outline: 2px solid #C2410C;
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid var(--border-strong);
     outline-offset: 2px;
   }
 }
 
+/* Indic shaping invariants: zero letter-spacing, natural ligatures, never clip conjuncts */
 .font-indic {
   font-family:
     var(--font-noto-sans),
@@ -60,18 +74,154 @@
     "Noto Sans Bengali",
     "Noto Sans Malayalam",
     "Noto Sans Gujarati",
-    var(--font-inter),
     system-ui,
     sans-serif;
-  line-height: 1.38;
+  letter-spacing: 0 !important;
+  font-variant-ligatures: normal;
+  text-transform: none;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.6;
+}
+
+.indic-kn {
+  font-family:
+    var(--font-noto-kannada),
+    "Noto Sans Kannada",
+    "Kohinoor Kannada",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.6;
+  letter-spacing: 0 !important;
+}
+
+.indic-ta {
+  font-family:
+    var(--font-noto-tamil),
+    "Noto Sans Tamil",
+    "Tamil Sangam MN",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.55;
+  letter-spacing: 0 !important;
+}
+
+.indic-te {
+  font-family:
+    var(--font-noto-telugu),
+    "Noto Sans Telugu",
+    "Kohinoor Telugu",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.65;
+  letter-spacing: 0 !important;
+}
+
+.indic-deva {
+  font-family:
+    var(--font-noto-devanagari),
+    "Noto Sans Devanagari",
+    "Kohinoor Devanagari",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.55;
+  letter-spacing: 0 !important;
+}
+
+.indic-ml {
+  font-family:
+    "Noto Sans Malayalam",
+    "Malayalam Sangam MN",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.6;
+  letter-spacing: 0 !important;
+}
+
+.indic-bn {
+  font-family:
+    "Noto Sans Bengali",
+    "Kohinoor Bangla",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.55;
+  letter-spacing: 0 !important;
+}
+
+.indic-gu {
+  font-family:
+    "Noto Sans Gujarati",
+    "Kohinoor Gujarati",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.5;
+  letter-spacing: 0 !important;
+}
+
+/* Non-color-only semantic patterns */
+.pattern-warn {
+  border: 2px dashed var(--border-strong);
+  background-color: var(--surface-elevated);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 8px,
+    rgba(17, 17, 17, 0.04) 8px,
+    rgba(17, 17, 17, 0.04) 10px
+  );
+}
+
+.pattern-offline {
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--surface-elevated);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 6px,
+    rgba(17, 17, 17, 0.06) 6px,
+    rgba(17, 17, 17, 0.06) 7px
+  );
+}
+
+.pattern-cap {
+  border: 3px double var(--border-strong);
+  background-color: var(--surface-card);
+}
+
+.chip-scroll-mask {
+  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
 }
 
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+/* Minimal calm loading indicator respecting reduced motion */
+@keyframes calmPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.calm-pulse {
+  animation: calmPulse 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -82,5 +232,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .calm-pulse {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }

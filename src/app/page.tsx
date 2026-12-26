@@ -1,5 +1,5 @@
-import { SetuDiaryApp } from '@/components/SetuDiaryApp';
+import { InternalTestingApp } from '@/components/InternalTestingApp';
 
 export default function HomePage() {
-  return <SetuDiaryApp />;
+  return <InternalTestingApp />;
 }

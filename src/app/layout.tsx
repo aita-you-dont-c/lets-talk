@@ -48,7 +48,7 @@ const notoTelugu = Noto_Sans_Telugu({
 export const metadata: Metadata = {
   title: "Let's Talk — City & Language Diary",
   description:
-    'A personal city and language diary with a live third-person cultural bridge across Indian cities.',
+    'A personal city-isolated language diary and visible third-person live voice bridge for real-world street conversations.',
   applicationName: "Let's Talk",
   manifest: '/manifest.json',
   appleWebApp: {
@@ -66,7 +66,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#FAF8F5',
+  themeColor: '#f5f5f4',
 };
 
 export default function RootLayout({
@@ -85,7 +85,7 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={fontClasses}>
-      <body className="min-h-dvh bg-[#FAF8F5] text-stone-900 antialiased selection:bg-orange-200 selection:text-stone-900">
+      <body className="min-h-dvh bg-[#f5f5f4] text-[#111111] antialiased selection:bg-[#111111] selection:text-white">
         {children}
       </body>
     </html>

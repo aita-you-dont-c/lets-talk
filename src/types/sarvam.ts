@@ -96,6 +96,7 @@ export interface ExtractedCityNotePayload {
 
 export interface BridgeTurnResponse {
   translatedText: string;
+  englishMeaning: string;
   nativeScript: string;
   romanized: string;
   setuIntermediaryNote: string;
@@ -108,6 +109,7 @@ export interface BridgeTurnResponse {
   mocked: boolean;
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
 }
 
 export interface SimulateStrangerRequest {
@@ -131,8 +133,11 @@ export interface SimulateStrangerResponse {
   suggestedUserReplies: string[];
   requestId: string;
   latencyMs: number;
+  cached: boolean;
   mocked: boolean;
+  warnings: string | null;
   guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
 }
 
 export interface TtsRequest {
@@ -154,16 +159,19 @@ export interface TtsResponse {
   latencyMs: number;
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
 }
 
 export interface SttResponse {
   transcript: string;
   languageCode: string;
+  cached: boolean;
   mocked: boolean;
   requestId: string;
   latencyMs: number;
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
 }
 
 export interface PrepPackRequest {
@@ -187,7 +195,9 @@ export interface PrepPackResponse {
   mocked: boolean;
   requestId: string;
   latencyMs: number;
+  warnings: string | null;
   guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
 }
 
 export interface PracticeEvalRequest {
@@ -209,6 +219,9 @@ export interface PracticeEvalResponse {
   naturalAlternative?: string;
   requestId: string;
   latencyMs: number;
+  cached: boolean;
   mocked: boolean;
+  warnings: string | null;
   guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
 }

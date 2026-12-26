@@ -4,8 +4,8 @@
   "description": "Your personal city and language diary with a live cultural bridge across Indian cities.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF8F5",
-  "theme_color": "#1C1917",
+  "background_color": "#f5f5f4",
+  "theme_color": "#111111",
   "orientation": "portrait",
   "icons": [
     {

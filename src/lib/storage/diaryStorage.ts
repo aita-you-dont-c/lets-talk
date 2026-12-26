@@ -9,7 +9,7 @@ import type {
   PrepPhrase,
   VocabItem,
 } from '@/types';
-import { createSeededBengaluruDiary } from './seed';
+import { createSeededBengaluruDiary, createSeededDormantChennaiDiary } from './seed';
 
 export interface DiaryStorage {
   loadDiaries(): Diary[];
@@ -19,8 +19,9 @@ export interface DiaryStorage {
   resetToSeed(): Diary[];
 }
 
-const DIARIES_KEY = 'setu_diary_diaries_v1';
-const ACTIVE_DIARY_KEY = 'setu_diary_active_id_v1';
+const DIARIES_KEY = 'lets_talk_diaries_v2';
+const ACTIVE_DIARY_KEY = 'lets_talk_active_id_v2';
+const MAX_PINNED_PHRASES = 5;
 
 function hasLocalStorage(): boolean {
   try {
@@ -30,16 +31,20 @@ function hasLocalStorage(): boolean {
   }
 }
 
+function buildInitialSeedDiaries(): Diary[] {
+  return [createSeededBengaluruDiary(), createSeededDormantChennaiDiary()];
+}
+
 export class LocalDiaryStorage implements DiaryStorage {
   loadDiaries(): Diary[] {
     if (!hasLocalStorage()) {
-      return [createSeededBengaluruDiary()];
+      return buildInitialSeedDiaries();
     }
 
     try {
       const raw = window.localStorage.getItem(DIARIES_KEY);
       if (!raw) {
-        const seeded = [createSeededBengaluruDiary()];
+        const seeded = buildInitialSeedDiaries();
         this.saveDiaries(seeded);
         this.setActiveDiaryId(seeded[0].id);
         return seeded;
@@ -47,14 +52,14 @@ export class LocalDiaryStorage implements DiaryStorage {
 
       const parsed = JSON.parse(raw) as unknown;
       if (!Array.isArray(parsed) || parsed.length === 0) {
-        const seeded = [createSeededBengaluruDiary()];
+        const seeded = buildInitialSeedDiaries();
         this.saveDiaries(seeded);
         return seeded;
       }
 
       return parsed as Diary[];
     } catch {
-      return [createSeededBengaluruDiary()];
+      return buildInitialSeedDiaries();
     }
   }
 
@@ -86,7 +91,7 @@ export class LocalDiaryStorage implements DiaryStorage {
   }
 
   resetToSeed(): Diary[] {
-    const seeded = [createSeededBengaluruDiary()];
+    const seeded = buildInitialSeedDiaries();
     this.saveDiaries(seeded);
     this.setActiveDiaryId(seeded[0].id);
     return seeded;
@@ -158,6 +163,7 @@ export function appendTurnAndCaptures(
       attempts: 0,
       sourceEncounterId: input.encounterId,
       createdAt: now,
+      isSimulated: input.isSimulated || undefined,
     });
   }
 
@@ -175,6 +181,7 @@ export function appendTurnAndCaptures(
       category: candidate.category,
       sourceEncounterId: input.encounterId,
       createdAt: now,
+      isSimulated: input.isSimulated || undefined,
     });
   }
 
@@ -217,6 +224,7 @@ export function appendTurnAndCaptures(
   const updatedDiary: Diary = {
     ...diary,
     updatedAt: now,
+    lastVisitedAt: now,
     encounters: updatedEncounters,
     vocab: [...addedVocab, ...diary.vocab],
     cityNotes: [...addedNotes, ...diary.cityNotes],
@@ -231,6 +239,19 @@ export function appendTurnAndCaptures(
   };
 }
 
+export function saveEncounterSnapshotInDiary(diary: Diary, encounter: Encounter): Diary {
+  const exists = diary.encounters.some((e) => e.id === encounter.id);
+  const encounters = exists
+    ? diary.encounters.map((e) => (e.id === encounter.id ? encounter : e))
+    : [encounter, ...diary.encounters];
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    lastVisitedAt: new Date().toISOString(),
+    encounters,
+  };
+}
+
 export function recordPracticeAttemptInDiary(diary: Diary, attempt: PracticeAttempt): Diary {
   const newScore = Math.max(0, Math.min(100, Math.round(attempt.masteryProbability * 100)));
   const updatedVocab = diary.vocab.map((item) => {
@@ -240,6 +261,7 @@ export function recordPracticeAttemptInDiary(diary: Diary, attempt: PracticeAtte
       masteryScore: newScore,
       attempts: item.attempts + 1,
       lastPracticedAt: attempt.timestamp,
+      readySolo: item.readySolo || attempt.masteryProbability >= 0.72,
     };
   });
 
@@ -254,17 +276,33 @@ export function recordPracticeAttemptInDiary(diary: Diary, attempt: PracticeAtte
 export function updateTurnFeedbackInDiary(
   diary: Diary,
   turnId: string,
-  feedback: 'up' | 'down'
+  feedback: 'up' | 'down',
+  reason?: string
 ): Diary {
   const updatedEncounters = diary.encounters.map((enc) => ({
     ...enc,
-    turns: enc.turns.map((turn) => (turn.id === turnId ? { ...turn, feedback } : turn)),
+    turns: enc.turns.map((turn) =>
+      turn.id === turnId
+        ? { ...turn, feedback, feedbackReason: reason ?? turn.feedbackReason }
+        : turn
+    ),
   }));
 
   return {
     ...diary,
     updatedAt: new Date().toISOString(),
     encounters: updatedEncounters,
+  };
+}
+
+export function markTurnSupersededInDiary(diary: Diary, turnId: string): Diary {
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    encounters: diary.encounters.map((enc) => ({
+      ...enc,
+      turns: enc.turns.map((t) => (t.id === turnId ? { ...t, superseded: true } : t)),
+    })),
   };
 }
 
@@ -275,6 +313,47 @@ export function incrementPrepPracticeInDiary(diary: Diary, phraseId: string): Di
     prepPhrases: diary.prepPhrases.map((p) =>
       p.id === phraseId ? { ...p, practicedCount: p.practicedCount + 1 } : p
     ),
+  };
+}
+
+export function togglePinnedPhraseInDiary(
+  diary: Diary,
+  phraseId: string,
+  swapOutId?: string
+): { diary: Diary; needsSwap: boolean } {
+  const current = diary.pinnedPhraseIds ?? [];
+  if (current.includes(phraseId)) {
+    return {
+      diary: {
+        ...diary,
+        updatedAt: new Date().toISOString(),
+        pinnedPhraseIds: current.filter((id) => id !== phraseId),
+      },
+      needsSwap: false,
+    };
+  }
+  if (current.length >= MAX_PINNED_PHRASES) {
+    if (!swapOutId) {
+      return { diary, needsSwap: true };
+    }
+    const next = current.filter((id) => id !== swapOutId);
+    next.push(phraseId);
+    return {
+      diary: {
+        ...diary,
+        updatedAt: new Date().toISOString(),
+        pinnedPhraseIds: next.slice(0, MAX_PINNED_PHRASES),
+      },
+      needsSwap: false,
+    };
+  }
+  return {
+    diary: {
+      ...diary,
+      updatedAt: new Date().toISOString(),
+      pinnedPhraseIds: [...current, phraseId],
+    },
+    needsSwap: false,
   };
 }
 
@@ -303,5 +382,130 @@ export function appendPrepPhrasesToDiary(
       prepPhrases: [...newPhrases, ...diary.prepPhrases],
     },
     addedCount: newPhrases.length,
+  };
+}
+
+export function updateVocabItemInDiary(
+  diary: Diary,
+  vocabId: string,
+  patch: Partial<Pick<VocabItem, 'english' | 'romanized' | 'culturalNote' | 'readySolo'>>
+): Diary {
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    vocab: diary.vocab.map((item) => (item.id === vocabId ? { ...item, ...patch } : item)),
+  };
+}
+
+export function deleteVocabItemInDiary(
+  diary: Diary,
+  vocabId: string
+): { diary: Diary; removed?: { item: VocabItem; index: number } } {
+  const index = diary.vocab.findIndex((item) => item.id === vocabId);
+  if (index < 0) return { diary };
+  const item = diary.vocab[index];
+  return {
+    diary: {
+      ...diary,
+      updatedAt: new Date().toISOString(),
+      vocab: diary.vocab.filter((v) => v.id !== vocabId),
+      encounters: diary.encounters.map((enc) => ({
+        ...enc,
+        capturedVocabIds: enc.capturedVocabIds.filter((id) => id !== vocabId),
+      })),
+    },
+    removed: { item, index },
+  };
+}
+
+export function restoreVocabItemInDiary(diary: Diary, item: VocabItem, index?: number): Diary {
+  if (diary.vocab.some((v) => v.id === item.id)) return diary;
+  const vocab = [...diary.vocab];
+  const targetIdx = typeof index === 'number' && index >= 0 && index <= vocab.length ? index : 0;
+  vocab.splice(targetIdx, 0, item);
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    vocab,
+    encounters: diary.encounters.map((enc) =>
+      enc.id === item.sourceEncounterId && !enc.capturedVocabIds.includes(item.id)
+        ? { ...enc, capturedVocabIds: [...enc.capturedVocabIds, item.id] }
+        : enc
+    ),
+  };
+}
+
+export function updateCityNoteInDiary(
+  diary: Diary,
+  noteId: string,
+  patch: Partial<Pick<CityNote, 'title' | 'content' | 'category'>>
+): Diary {
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    cityNotes: diary.cityNotes.map((note) => (note.id === noteId ? { ...note, ...patch } : note)),
+  };
+}
+
+export function deleteCityNoteInDiary(
+  diary: Diary,
+  noteId: string
+): { diary: Diary; removed?: { item: CityNote; index: number } } {
+  const index = diary.cityNotes.findIndex((item) => item.id === noteId);
+  if (index < 0) return { diary };
+  const item = diary.cityNotes[index];
+  return {
+    diary: {
+      ...diary,
+      updatedAt: new Date().toISOString(),
+      cityNotes: diary.cityNotes.filter((n) => n.id !== noteId),
+      encounters: diary.encounters.map((enc) => ({
+        ...enc,
+        capturedNoteIds: enc.capturedNoteIds.filter((id) => id !== noteId),
+      })),
+    },
+    removed: { item, index },
+  };
+}
+
+export function restoreCityNoteInDiary(diary: Diary, item: CityNote, index?: number): Diary {
+  if (diary.cityNotes.some((n) => n.id === item.id)) return diary;
+  const cityNotes = [...diary.cityNotes];
+  const targetIdx =
+    typeof index === 'number' && index >= 0 && index <= cityNotes.length ? index : 0;
+  cityNotes.splice(targetIdx, 0, item);
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    cityNotes,
+    encounters: diary.encounters.map((enc) =>
+      enc.id === item.sourceEncounterId && !enc.capturedNoteIds.includes(item.id)
+        ? { ...enc, capturedNoteIds: [...enc.capturedNoteIds, item.id] }
+        : enc
+    ),
+  };
+}
+
+export function clearSimulatedFromDiary(diary: Diary): Diary {
+  const simulatedEncounterIds = new Set(
+    diary.encounters.filter((e) => e.isSimulated).map((e) => e.id)
+  );
+  return {
+    ...diary,
+    updatedAt: new Date().toISOString(),
+    encounters: diary.encounters.filter((e) => !e.isSimulated),
+    vocab: diary.vocab.filter(
+      (v) => !v.isSimulated && !(v.sourceEncounterId && simulatedEncounterIds.has(v.sourceEncounterId))
+    ),
+    cityNotes: diary.cityNotes.filter(
+      (n) => !n.isSimulated && !(n.sourceEncounterId && simulatedEncounterIds.has(n.sourceEncounterId))
+    ),
+  };
+}
+
+export function touchDiaryVisited(diary: Diary): Diary {
+  return {
+    ...diary,
+    lastVisitedAt: new Date().toISOString(),
   };
 }

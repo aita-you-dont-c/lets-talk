@@ -230,6 +230,777 @@ const LANGUAGE_SAMPLES: Record<LanguageCode, LanguageSample> = {
   },
 };
 
+interface LocalReplyTemplate {
+  nativeScript: string;
+  romanized: string;
+  english: string;
+  suggestedUserReplies?: string[];
+}
+
+interface LocalStrangerReplySet {
+  fare: LocalReplyTemplate;
+  meter: LocalReplyTemplate;
+  discount: LocalReplyTemplate;
+  stop: LocalReplyTemplate;
+  food: LocalReplyTemplate;
+  directions: LocalReplyTemplate;
+  thanks: LocalReplyTemplate;
+  greeting: LocalReplyTemplate;
+}
+
+const LOCAL_STRANGER_REPLIES: Record<LanguageCode, LocalStrangerReplySet> = {
+  'kn-IN': {
+    fare: {
+      nativeScript: 'ಇಂದಿರಾನಗರಕ್ಕೆ ನೂರಾ ಇಪ್ಪತ್ತು ರೂಪಾಯಿ ಆಗುತ್ತೆ ಸರ್, ಬನ್ನಿ.',
+      romanized: 'Indiranagar-akke nooraa ippattu roopaayi aagutte sir, banni.',
+      english: 'It will be 120 rupees to Indiranagar, sir—come hop in.',
+      suggestedUserReplies: [
+        'Can you please put the meter on?',
+        'Okay, let us go! Please stop near the Metro station.',
+      ],
+    },
+    meter: {
+      nativeScript: 'ಸರಿ ಸರ್, ಮೀಟರ್ ಹಾಕ್ತೀನಿ, ಕೂತ್ಕೊಳ್ಳಿ.',
+      romanized: 'Sari sir, meter haakthini, koothkolli.',
+      english: 'Sure sir, I will turn on the meter—please sit down.',
+      suggestedUserReplies: [
+        'Thank you! Please take the main road.',
+        'Please stop near the coffee shop corner.',
+      ],
+    },
+    discount: {
+      nativeScript: 'ಸರಿ ಅಣ್ಣ, ನೂರು ರೂಪಾಯಿ ಕೊಡಿ, ಹೋಗೋಣ.',
+      romanized: 'Sari anna, nooru roopaayi kodi, hogona.',
+      english: 'Alright brother, pay 100 rupees and let us go.',
+      suggestedUserReplies: [
+        'Sounds good, thank you! Let us go.',
+        'Do you accept UPI at the drop-off?',
+      ],
+    },
+    stop: {
+      nativeScript: 'ಸರಿ ಸರ್, ಇಲ್ಲೇ ಎಡಕ್ಕೆ ನಿಲ್ಲಿಸ್ತೀನಿ.',
+      romanized: 'Sari sir, ille edakke nillisthini.',
+      english: 'Sure sir, I will stop right here on the left.',
+      suggestedUserReplies: [
+        'Thank you very much! Here is the UPI payment.',
+        'Keep the change, have a good day!',
+      ],
+    },
+    food: {
+      nativeScript: 'ಆಯ್ತು ಸರ್, ಬಿಸಿ ಬಿಸಿ ಫಿಲ್ಟರ್ ಕಾಫಿ ಈಗಲೇ ಕೊಡ್ತೀನಿ.',
+      romanized: 'Aaytu sir, bisi bisi filter coffee eegale kodthini.',
+      english: 'Got it sir, I will get you a hot filter coffee right away.',
+      suggestedUserReplies: [
+        'Less sugar in the coffee, please.',
+        'How much is the total?',
+      ],
+    },
+    directions: {
+      nativeScript: 'ನೇರವಾಗಿ ಹೋಗಿ ಬಲಕ್ಕೆ ತಿರುಗಿ, ಹತ್ತಿರದಲ್ಲೇ ಇದೆ.',
+      romanized: 'Neravaagi hogi balakke thirugi, hattiradalle ide.',
+      english: 'Go straight and turn right—it is very close by.',
+      suggestedUserReplies: [
+        'Thank you! Is it walkable from here?',
+        'Could you repeat that a little slowly?',
+      ],
+    },
+    thanks: {
+      nativeScript: 'ತುಂಬಾ ಧನ್ಯವಾದಗಳು ಸರ್, ಶುಭ ದಿನ!',
+      romanized: 'Tumba dhanyavaadagalu sir, shubha dina!',
+      english: 'Thank you very much sir, have a good day!',
+      suggestedUserReplies: [
+        'Thank you, take care!',
+        'See you around!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'ನಮಸ್ಕಾರ ಸರ್! ಬನ್ನಿ, ಎಲ್ಲಿಗೆ ಹೋಗಬೇಕು?',
+      romanized: 'Namaskara sir! Banni, ellige hogabeku?',
+      english: 'Hello sir! Come on in—where do you need to go?',
+      suggestedUserReplies: [
+        'How much to Indiranagar by auto?',
+        'Please give me one filter coffee.',
+      ],
+    },
+  },
+  'ta-IN': {
+    fare: {
+      nativeScript: 'மயிலாப்பூருக்கு நூறு ரூபாய் ஆகும் சார், ஏறுங்க.',
+      romanized: 'Mylapore-ukku nooru roobaai aagum sir, yerunga.',
+      english: 'It will be 100 rupees to Mylapore, sir—please hop in.',
+      suggestedUserReplies: [
+        'Can you make it 80 rupees, brother?',
+        'Okay, let us go! Please stop near the temple tank.',
+      ],
+    },
+    meter: {
+      nativeScript: 'சரி சார், மீட்டர் போட்டுடுறேன், ஏறுங்க.',
+      romanized: 'Sari sir, meter pottuduren, yerunga.',
+      english: 'Sure sir, I will turn on the meter—please hop in.',
+      suggestedUserReplies: [
+        'Thank you! Please drop me near Luz Corner.',
+        'Please stop at the next left.',
+      ],
+    },
+    discount: {
+      nativeScript: 'சரி அண்ணா, எண்பது ரூபாய் கொடுங்க, போயிடலாம்.',
+      romanized: 'Sari anna, enbadhu roobaai kodunga, poyidalaam.',
+      english: 'Alright brother, pay 80 rupees and let us head out.',
+      suggestedUserReplies: [
+        'Great, thank you! Let us go.',
+        'Do you take UPI payment?',
+      ],
+    },
+    stop: {
+      nativeScript: 'சரி சார், இதோ இங்கே ஓரமா நிறுத்துறேன்.',
+      romanized: 'Sari sir, idho inge oramaa nirutthuren.',
+      english: 'Sure sir, I will pull over right here on the side.',
+      suggestedUserReplies: [
+        'Thank you very much! Here is the payment.',
+        'Have a good day, brother!',
+      ],
+    },
+    food: {
+      nativeScript: 'சரி சார், உடனே சூடா ஃபில்டர் காபி கொண்டு வரேன்.',
+      romanized: 'Sari sir, udane soodaa filter coffee kondu varen.',
+      english: 'Sure sir, I will bring a hot filter coffee right away.',
+      suggestedUserReplies: [
+        'Less sugar, please.',
+        'How much is the bill?',
+      ],
+    },
+    directions: {
+      nativeScript: 'நேரா போய் இடது பக்கம் திரும்புங்க, அங்கேயே இருக்கு.',
+      romanized: 'Neraa poi idadhu pakkam thirumbunga, angeye irukku.',
+      english: 'Go straight and turn left—it is right there.',
+      suggestedUserReplies: [
+        'Thank you! Is it close by?',
+        'Could you please say that once more slowly?',
+      ],
+    },
+    thanks: {
+      nativeScript: 'ரொம்ப நன்றி சார், நல்ல நாள் அமையட்டும்!',
+      romanized: 'Romba nandri sir, nalla naal amaiyattum!',
+      english: 'Thank you very much sir, have a wonderful day!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'Take care, brother!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'வணக்கம் சார்! வாங்க, என்ன வேணும் சொல்லுங்க.',
+      romanized: 'Vanakkam sir! Vaanga, enna venum sollunga.',
+      english: 'Hello sir! Welcome, tell me what you need.',
+      suggestedUserReplies: [
+        'How much to Mylapore, brother?',
+        'One strong degree coffee, please.',
+      ],
+    },
+  },
+  'mr-IN': {
+    fare: {
+      nativeScript: 'दादर स्टेशनला मीटरप्रमाणे सुमारे नव्वद रुपये होतील, बसा.',
+      romanized: 'Dadar station-laa meter-pramaane sumaare navvad rupaye hotil, basaa.',
+      english: 'By meter it will be around 90 rupees to Dadar station—hop in.',
+      suggestedUserReplies: [
+        'Yes please, let us go by meter.',
+        'Please drop me near the flower market.',
+      ],
+    },
+    meter: {
+      nativeScript: 'हो साहेब, मी मीटर चालू करतो, चला.',
+      romanized: 'Ho saheb, mi meter chaalu karto, chalaa.',
+      english: 'Yes sir, I am turning on the meter—let us go.',
+      suggestedUserReplies: [
+        'Thank you, please take the main road.',
+        'Stop just after the bridge, please.',
+      ],
+    },
+    discount: {
+      nativeScript: 'ठीक आहे दादा, ऐंशी रुपये द्या, चलूया.',
+      romanized: 'Theek aahe dada, ainshi rupaye dyaa, chaluyaa.',
+      english: 'Okay brother, pay 80 rupees and let us go.',
+      suggestedUserReplies: [
+        'Sounds good, thank you!',
+        'UPI works at the end, right?',
+      ],
+    },
+    stop: {
+      nativeScript: 'हो साहेब, इथेच बाजूला थांबवतो.',
+      romanized: 'Ho saheb, ithech baajulaa thaambavto.',
+      english: 'Sure sir, I will stop right here on the side.',
+      suggestedUserReplies: [
+        'Thank you very much! Here is UPI.',
+        'Have a great day!',
+      ],
+    },
+    food: {
+      nativeScript: 'लगेच देतो साहेब, गरम कटिंग चहा आणि वडापाव.',
+      romanized: 'Lagech deto saheb, garam cutting chahaa aani vadaapaav.',
+      english: 'Coming right up sir—hot cutting chai and vada pav.',
+      suggestedUserReplies: [
+        'Please keep it less spicy.',
+        'How much altogether?',
+      ],
+    },
+    directions: {
+      nativeScript: 'सरळ जाऊन उजवीकडे वळा, तिथेच समोर आहे.',
+      romanized: 'Saral jaaoon ujvikade valaa, tithech samor aahe.',
+      english: 'Go straight and turn right—it is right ahead.',
+      suggestedUserReplies: [
+        'Thanks! Is it a short walk?',
+        'Please say that a bit slowly.',
+      ],
+    },
+    thanks: {
+      nativeScript: 'धन्यवाद साहेब, पुन्हा या!',
+      romanized: 'Dhanyavaad saheb, punhaa yaa!',
+      english: 'Thank you sir, come again!',
+      suggestedUserReplies: [
+        'Thank you, have a good day!',
+        'Take care!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'नमस्कार साहेब! बोला, कुठे जायचं आहे?',
+      romanized: 'Namaskaar saheb! Bolaa, kuthe jaaycha aahe?',
+      english: 'Hello sir! Tell me, where would you like to go?',
+      suggestedUserReplies: [
+        'Please go to Dadar station by meter.',
+        'One cutting chai and vada pav, please.',
+      ],
+    },
+  },
+  'te-IN': {
+    fare: {
+      nativeScript: 'బంజారా హిల్స్‌కి నూట ఇరవై రూపాయలు అవుతుందండీ, ఎక్కండి.',
+      romanized: 'Banjara Hills-ki noota iravai roopaayalu avutundandi, ekkandi.',
+      english: 'It will be 120 rupees to Banjara Hills—please hop in.',
+      suggestedUserReplies: [
+        'Can we make it 100 rupees please?',
+        'Okay, let us go to Banjara Hills.',
+      ],
+    },
+    meter: {
+      nativeScript: 'సరే అండీ, మీటర్ వేస్తాను, కూర్చోండి.',
+      romanized: 'Sare andi, meter vesthaanu, koorchondi.',
+      english: 'Sure, I will put the meter on—please have a seat.',
+      suggestedUserReplies: [
+        'Thank you! Stop near the metro gate.',
+        'Please go steadily.',
+      ],
+    },
+    discount: {
+      nativeScript: 'సరే అన్నా, వంద రూపాయలు ఇవ్వండి, వెళ్దాం.',
+      romanized: 'Sare anna, vanda roopaayalu ivvandi, veldaam.',
+      english: 'Alright brother, give 100 rupees and let us go.',
+      suggestedUserReplies: [
+        'Perfect, thank you!',
+        'Can I pay by UPI?',
+      ],
+    },
+    stop: {
+      nativeScript: 'సరే అండీ, ఇక్కడే పక్కన ఆపుతాను.',
+      romanized: 'Sare andi, ikkade pakkana aaputhaanu.',
+      english: 'Sure, I will stop right here on the side.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Here is the UPI payment.',
+      ],
+    },
+    food: {
+      nativeScript: 'తప్పకుండా అండీ, వేడి వేడి ఇరానీ చాయ్ ఇప్పుడే ఇస్తాను.',
+      romanized: 'Tappakundaa andi, vedi vedi Irani chai ippude isthaanu.',
+      english: 'Of course, I will serve hot Irani chai right now.',
+      suggestedUserReplies: [
+        'Add two Osmania biscuits too, please.',
+        'How much is the total?',
+      ],
+    },
+    directions: {
+      nativeScript: 'నేరుగా వెళ్లి కుడివైపు తిరగండి, దగ్గరలోనే ఉంది.',
+      romanized: 'Nerugaa velli kudivaipu thiragandi, daggaralone undi.',
+      english: 'Go straight and turn right—it is close by.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Could you repeat that slowly?',
+      ],
+    },
+    thanks: {
+      nativeScript: 'చాలా ధన్యవాదాలండీ, మంచి రోజు కావాలి!',
+      romanized: 'Chaala dhanyavaadaalandi, manchi roju kaavaali!',
+      english: 'Thank you very much, have a lovely day!',
+      suggestedUserReplies: [
+        'Thank you, take care!',
+        'See you next time!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'నమస్కారం అండీ! రండి, ఏం కావాలి?',
+      romanized: 'Namaskaaram andi! Randi, yem kaavaali?',
+      english: 'Hello! Welcome in, what would you like?',
+      suggestedUserReplies: [
+        'How much to Banjara Hills?',
+        'One Irani chai, please.',
+      ],
+    },
+  },
+  'hi-IN': {
+    fare: {
+      nativeScript: 'मेट्रो स्टेशन तक अस्सी रुपये लगेंगे भैया जी, बैठ जाइए।',
+      romanized: 'Metro station tak assi rupaye lagenge bhaiya ji, baith jaaiye.',
+      english: 'It will be 80 rupees to the metro station, brother—please hop in.',
+      suggestedUserReplies: [
+        'Can you make it 60 rupees please?',
+        'Okay, please drop me at Gate 2.',
+      ],
+    },
+    meter: {
+      nativeScript: 'ठीक है जी, मीटर चालू कर देता हूँ, बैठिए।',
+      romanized: 'Theek hai ji, meter chaalu kar detaa hoon, baithiye.',
+      english: 'Alright, I will start the meter—please sit down.',
+      suggestedUserReplies: [
+        'Thank you, please take the main road.',
+        'Please stop near Gate 2.',
+      ],
+    },
+    discount: {
+      nativeScript: 'चलिए भैया, साठ रुपये दे दीजिए, चलते हैं।',
+      romanized: 'Chaliye bhaiya, saath rupaye de dijiye, chalte hain.',
+      english: 'Alright brother, pay 60 rupees and let us go.',
+      suggestedUserReplies: [
+        'Great, thank you! Let us go.',
+        'Do you take UPI?',
+      ],
+    },
+    stop: {
+      nativeScript: 'जी, यहीं किनारे रोक देता हूँ।',
+      romanized: 'Ji, yahin kinaare rok detaa hoon.',
+      english: 'Sure, I will pull over right here by the side.',
+      suggestedUserReplies: [
+        'Thank you very much! Here is the UPI.',
+        'Have a good day!',
+      ],
+    },
+    food: {
+      nativeScript: 'जी सर, अभी गरमागरम मसाला चाय बना रहा हूँ।',
+      romanized: 'Ji sir, abhi garmagaram masala chai banaa rahaa hoon.',
+      english: 'Yes sir, I am making hot masala chai right now.',
+      suggestedUserReplies: [
+        'Less sugar, please.',
+        'How much altogether?',
+      ],
+    },
+    directions: {
+      nativeScript: 'सीधे जाकर बाएँ मुड़ जाइए, वहीं पास में है।',
+      romanized: 'Seedhe jaakar baayen mud jaaiye, wahin paas mein hai.',
+      english: 'Go straight and turn left—it is right nearby.',
+      suggestedUserReplies: [
+        'Thank you! Is it walkable?',
+        'Could you say that once more slowly?',
+      ],
+    },
+    thanks: {
+      nativeScript: 'बहुत धन्यवाद जी, आपका दिन शुभ हो!',
+      romanized: 'Bahut dhanyavaad ji, aapkaa din shubh ho!',
+      english: 'Thank you very much, have a wonderful day!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'Take care!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'नमस्ते जी! बताइए, कहाँ चलना है या क्या चाहिए?',
+      romanized: 'Namaste ji! Bataaiye, kahaan chalnaa hai yaa kyaa chaahiye?',
+      english: 'Hello! Tell me, where are we going or what would you like?',
+      suggestedUserReplies: [
+        'How much to the metro station?',
+        'One masala chai, less sugar please.',
+      ],
+    },
+  },
+  'bn-IN': {
+    fare: {
+      nativeScript: 'পার্ক স্ট্রিট পর্যন্ত একশো টাকা পড়বে দাদা, উঠুন।',
+      romanized: 'Park Street porjonto eksho taka porbe dada, uthun.',
+      english: 'It will be 100 rupees to Park Street, brother—hop in.',
+      suggestedUserReplies: [
+        'Can we go by meter please?',
+        'Okay, let us go to Park Street.',
+      ],
+    },
+    meter: {
+      nativeScript: 'নিশ্চয়ই দাদা, মিটার চালু করে দিচ্ছি।',
+      romanized: 'Nishchoyi dada, meter chaalu kore dichhi.',
+      english: 'Of course brother, I am starting the meter.',
+      suggestedUserReplies: [
+        'Thank you! Drop me near the crossing.',
+        'Please stop on the left.',
+      ],
+    },
+    discount: {
+      nativeScript: 'ঠিক আছে দাদা, আশি টাকা দিন, চলুন।',
+      romanized: 'Thik achhe dada, ashi taka din, cholun.',
+      english: 'Okay brother, pay 80 rupees and let us go.',
+      suggestedUserReplies: [
+        'Sounds good, thank you!',
+        'Can I pay by UPI?',
+      ],
+    },
+    stop: {
+      nativeScript: 'হ্যাঁ দাদা, এইখানেই পাশে দাঁড় করাচ্ছি।',
+      romanized: 'Hyaan dada, eikhanei paashe daanr korachhi.',
+      english: 'Yes brother, I am pulling over right here.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Have a good day!',
+      ],
+    },
+    food: {
+      nativeScript: 'একদম দাদা, এখনই গরম মাটির ভাঁড়ে চা দিচ্ছি।',
+      romanized: 'Ekdom dada, ekhoni gorom maatir bhaare cha dichhi.',
+      english: 'Right away brother, serving hot clay-cup tea now.',
+      suggestedUserReplies: [
+        'Less sugar, please.',
+        'How much is it?',
+      ],
+    },
+    directions: {
+      nativeScript: 'সোজা গিয়ে বাঁদিকে ঘুরুন, ওখানেই আছে।',
+      romanized: 'Sojaa giye baandike ghurun, okhanei achhe.',
+      english: 'Go straight and turn left—it is right there.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Please repeat that slowly.',
+      ],
+    },
+    thanks: {
+      nativeScript: 'অনেক ধন্যবাদ দাদা, ভালো থাকবেন!',
+      romanized: 'Onek dhonnobad dada, bhalo thakben!',
+      english: 'Thank you very much brother, take care!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'Have a lovely day!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'নমস্কার দাদা! আসুন, কী সাহায্য করতে পারি?',
+      romanized: 'Nomoshkar dada! Ashun, ki shaahaajjo korte paari?',
+      english: 'Hello brother! Come in, how can I help?',
+      suggestedUserReplies: [
+        'How much to Park Street?',
+        'One clay-cup tea, please.',
+      ],
+    },
+  },
+  'ml-IN': {
+    fare: {
+      nativeScript: 'ഫോർട്ട് കൊച്ചിയിലേക്ക് എൺപത് രൂപയാകും ചേട്ടാ, കയറൂ.',
+      romanized: 'Fort Kochi-yilekku enpathu roopayaakum chettaa, kayaroo.',
+      english: 'It will be 80 rupees to Fort Kochi, brother—hop in.',
+      suggestedUserReplies: [
+        'Can you please put the meter on?',
+        'Okay, please drop me near the jetty.',
+      ],
+    },
+    meter: {
+      nativeScript: 'ശരി ചേട്ടാ, മീറ്റർ ഇടാം, കയറിക്കോ.',
+      romanized: 'Shari chettaa, meter idaam, kayarikko.',
+      english: 'Sure brother, I will turn on the meter—get in.',
+      suggestedUserReplies: [
+        'Thank you! Stop near the boat jetty.',
+        'Take the quieter lane please.',
+      ],
+    },
+    discount: {
+      nativeScript: 'ശരി, എഴുപത് രൂപ തരൂ, പോകാം.',
+      romanized: 'Shari, ezhupathu roopa tharoo, pokaam.',
+      english: 'Alright, give 70 rupees and let us go.',
+      suggestedUserReplies: [
+        'Great, thank you!',
+        'Is UPI okay?',
+      ],
+    },
+    stop: {
+      nativeScript: 'ശരി, ഇവിടെ സൈഡിൽ നിർത്താം.',
+      romanized: 'Shari, ivide side-il nirtthaam.',
+      english: 'Sure, I will stop right here on the side.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Have a nice day!',
+      ],
+    },
+    food: {
+      nativeScript: 'തീർച്ചയായും, ചൂടുള്ള ചായയും പഴംപൊരിയും ഇപ്പോൾ തരാം.',
+      romanized: 'Theerchayaayum, choodulla chaayayum pazhamporiyum ippol tharaam.',
+      english: 'Certainly, I will bring hot tea and banana fritters now.',
+      suggestedUserReplies: [
+        'Less sugar in the tea, please.',
+        'How much is the total?',
+      ],
+    },
+    directions: {
+      nativeScript: 'നേരെ പോയി വലത്തോട്ട് തിരിയൂ, അടുത്തു തന്നെയാണ്.',
+      romanized: 'Nere poi valathottu thiriyoo, aduthu thanneyaanu.',
+      english: 'Go straight and turn right—it is close by.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Please say that a little slowly.',
+      ],
+    },
+    thanks: {
+      nativeScript: 'വളരെ നന്ദി, നല്ലൊരു ദിവസം ആശംസിക്കുന്നു!',
+      romanized: 'Valare nandi, nalloru divasam aashamsikkunnu!',
+      english: 'Thank you very much, wishing you a lovely day!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'See you again!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'നമസ്കാരം! എന്താ വേണ്ടത് പറയൂ?',
+      romanized: 'Namaskaaram! Entha vendathu parayoo?',
+      english: 'Hello! Tell me what you need?',
+      suggestedUserReplies: [
+        'How much to Fort Kochi?',
+        'One black tea and banana fritter please.',
+      ],
+    },
+  },
+  'gu-IN': {
+    fare: {
+      nativeScript: 'રિવરફ્રન્ટ સુધી સિત્તેર રૂપિયા થશે ભાઈ, બેસી જાઓ.',
+      romanized: 'Riverfront sudhi sitter rupiyaa thashe bhaai, besi jaao.',
+      english: 'It will be 70 rupees to the Riverfront, brother—hop in.',
+      suggestedUserReplies: [
+        'Can you make it 60 rupees please?',
+        'Okay, let us go!',
+      ],
+    },
+    meter: {
+      nativeScript: 'હા ભાઈ, મીટર ચાલુ કરી દઉં છું, બેસો.',
+      romanized: 'Haa bhaai, meter chaalu kari daun chhu, beso.',
+      english: 'Yes brother, I am starting the meter—have a seat.',
+      suggestedUserReplies: [
+        'Thank you! Drop me near the entrance.',
+        'Please stop on the left.',
+      ],
+    },
+    discount: {
+      nativeScript: 'સારું ભાઈ, સાઠ રૂપિયા આપજો, ચાલો.',
+      romanized: 'Saaru bhaai, saath rupiyaa aapjo, chaalo.',
+      english: 'Alright brother, pay 60 rupees and let us go.',
+      suggestedUserReplies: [
+        'Sounds good, thank you!',
+        'Do you accept UPI?',
+      ],
+    },
+    stop: {
+      nativeScript: 'હા, અહીં જ બાજુમાં ઊભી રાખું છું.',
+      romanized: 'Haa, ahin ja baajumaa ubhi raakhu chhu.',
+      english: 'Yes, I will pull over right here on the side.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Have a good day!',
+      ],
+    },
+    food: {
+      nativeScript: 'ચોક્કસ, ગરમાગરમ ચા અને ફાફડા હમણાં આપું છું.',
+      romanized: 'Chokkas, garmagaram cha ane faafdaa hamnaa aapu chhu.',
+      english: 'Of course, serving hot tea and fafda right away.',
+      suggestedUserReplies: [
+        'Extra green chutney please.',
+        'How much is the bill?',
+      ],
+    },
+    directions: {
+      nativeScript: 'સીધા જઈને ડાબી બાજુ વળજો, ત્યાં જ છે.',
+      romanized: 'Seedhaa jaine daabi baaju valjo, tyaa ja che.',
+      english: 'Go straight and turn left—it is right there.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Could you repeat that slowly?',
+      ],
+    },
+    thanks: {
+      nativeScript: 'ખૂબ ખૂબ આભાર ભાઈ, ફરી આવજો!',
+      romanized: 'Khub khub aabhaar bhaai, fari aavjo!',
+      english: 'Thank you very much brother, come again!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'Take care!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'નમસ્તે, કેમ છો? બોલો શું કામ હતું?',
+      romanized: 'Namaste, kem cho? Bolo shu kaam hatu?',
+      english: 'Hello, how are you? Tell me how I can help.',
+      suggestedUserReplies: [
+        'I am doing great! How much to Riverfront?',
+        'One cup of tea and fafda please.',
+      ],
+    },
+  },
+  'pa-IN': {
+    fare: {
+      nativeScript: 'ਸੈਕਟਰ 17 ਦੇ ਸੱਤਰ ਰੁਪਏ ਲੱਗਣਗੇ ਵੀਰ ਜੀ, ਬੈਠ ਜਾਓ।',
+      romanized: 'Sector 17 de sattar rupaye lagange veer ji, baith jaao.',
+      english: 'It will be 70 rupees to Sector 17, brother—hop in.',
+      suggestedUserReplies: [
+        'Can you make it 60 rupees please?',
+        'Okay, let us go to Sector 17.',
+      ],
+    },
+    meter: {
+      nativeScript: 'ਹਾਂਜੀ ਵੀਰ ਜੀ, ਮੀਟਰ ਲਾ ਦਿੰਦਾ ਹਾਂ, ਬੈਠੋ।',
+      romanized: 'Haanji veer ji, meter laa dindaa haan, baitho.',
+      english: 'Yes brother, I will put the meter on—sit down.',
+      suggestedUserReplies: [
+        'Thank you! Drop me near the plaza.',
+        'Please stop at the corner.',
+      ],
+    },
+    discount: {
+      nativeScript: 'ਚਲੋ ਠੀਕ ਹੈ ਜੀ, ਸੱਠ ਰੁਪਏ ਦੇ ਦਿਓ।',
+      romanized: 'Chalo theek hai ji, satth rupaye de dio.',
+      english: 'Alright, pay 60 rupees and let us go.',
+      suggestedUserReplies: [
+        'Great, thank you!',
+        'Is UPI okay?',
+      ],
+    },
+    stop: {
+      nativeScript: 'ਹਾਂਜੀ, ਇੱਥੇ ਹੀ ਸਾਈਡ ਤੇ ਰੋਕ ਦਿੰਦਾ ਹਾਂ।',
+      romanized: 'Haanji, itthe hi side te rok dindaa haan.',
+      english: 'Yes, I will pull over right here on the side.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Have a good day!',
+      ],
+    },
+    food: {
+      nativeScript: 'ਬਿਲਕੁਲ ਜੀ, ਹੁਣੇ ਠੰਢੀ ਮਿੱਠੀ ਲੱਸੀ ਲੈ ਕੇ ਆਇਆ।',
+      romanized: 'Bilkul ji, hune thandhi mitthi lassi lai ke aayaa.',
+      english: 'Of course, bringing chilled sweet lassi right now.',
+      suggestedUserReplies: [
+        'Less sweet please.',
+        'How much altogether?',
+      ],
+    },
+    directions: {
+      nativeScript: 'ਸਿੱਧੇ ਜਾ ਕੇ ਸੱਜੇ ਮੁੜ ਜਾਓ ਜੀ, ਸਾਹਮਣੇ ਹੀ ਹੈ।',
+      romanized: 'Siddhe jaa ke sajje mud jaao ji, saahmne hi hai.',
+      english: 'Go straight and turn right—it is right in front.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Please repeat slowly.',
+      ],
+    },
+    thanks: {
+      nativeScript: 'ਬਹੁਤ ਧੰਨਵਾਦ ਜੀ, ਤੁਹਾਡਾ ਦਿਨ ਚੰਗਾ ਰਹੇ!',
+      romanized: 'Bahut dhannvaad ji, tuhaadaa din changaa rahe!',
+      english: 'Thank you very much, have a great day!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'Take care!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਦੱਸੋ ਕੀ ਸੇਵਾ ਕਰੀਏ?',
+      romanized: 'Sat sri akaal ji! Dasso ki sevaa kariye?',
+      english: 'Greetings! Tell me how I can help you.',
+      suggestedUserReplies: [
+        'How much to Sector 17?',
+        'One sweet lassi please.',
+      ],
+    },
+  },
+  'od-IN': {
+    fare: {
+      nativeScript: 'ଲିଙ୍ଗରାଜ ମନ୍ଦିରକୁ ଅଶୀ ଟଙ୍କା ହେବ ଭାଇ, ବସନ୍ତୁ।',
+      romanized: 'Lingaraj mandiraku ashi tankaa heba bhaai, basantu.',
+      english: 'It will be 80 rupees to Lingaraj temple, brother—hop in.',
+      suggestedUserReplies: [
+        'Can you make it 60 rupees please?',
+        'Okay, let us go to the temple.',
+      ],
+    },
+    meter: {
+      nativeScript: 'ହଁ ଭାଇ, ମିଟର ଲଗାଇ ଦେଉଛି, ବସନ୍ତୁ।',
+      romanized: 'Haan bhaai, meter lagaai deuchhi, basantu.',
+      english: 'Yes brother, I am starting the meter—please sit.',
+      suggestedUserReplies: [
+        'Thank you! Drop me at the main gate.',
+        'Please stop near the corner.',
+      ],
+    },
+    discount: {
+      nativeScript: 'ଠିକ୍ ଅଛି ଭାଇ, ସତୁରି ଟଙ୍କା ଦିଅନ୍ତୁ, ଚାଲନ୍ତୁ।',
+      romanized: 'Thik achhi bhaai, saturi tankaa diantu, chaalantu.',
+      english: 'Alright brother, give 70 rupees and let us go.',
+      suggestedUserReplies: [
+        'Great, thank you!',
+        'Do you accept UPI?',
+      ],
+    },
+    stop: {
+      nativeScript: 'ହଁ, ଏଇଠି ପାଖରେ ଅଟକାଇ ଦେଉଛି।',
+      romanized: 'Haan, eithi paakhare atakaai deuchhi.',
+      english: 'Yes, I will pull over right here.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Have a good day!',
+      ],
+    },
+    food: {
+      nativeScript: 'ନିଶ୍ଚୟ, ଗରମ ଚା ଆଉ ଛେନାପୋଡ଼ ଏବେ ଦେଉଛି।',
+      romanized: 'Nishchaya, gorama chaa aau chhenapoda ebe deuchhi.',
+      english: 'Certainly, serving hot tea and chhena poda right now.',
+      suggestedUserReplies: [
+        'Less sugar in the tea, please.',
+        'How much is the total?',
+      ],
+    },
+    directions: {
+      nativeScript: 'ସିଧା ଯାଇ ଡାହାଣକୁ ବୁଲନ୍ତୁ, ପାଖରେ ହିଁ ଅଛି।',
+      romanized: 'Sidhaa jaai daahaanaku bulantu, paakhare hin achhi.',
+      english: 'Go straight and turn right—it is right nearby.',
+      suggestedUserReplies: [
+        'Thank you very much!',
+        'Please say that slowly.',
+      ],
+    },
+    thanks: {
+      nativeScript: 'ବହୁତ ଧନ୍ୟବାଦ ଭାଇ, ଭଲରେ ରୁହନ୍ତୁ!',
+      romanized: 'Bahuta dhanyabaada bhaai, bhalare ruhantu!',
+      english: 'Thank you very much brother, take care!',
+      suggestedUserReplies: [
+        'Thank you too!',
+        'Have a nice day!',
+      ],
+    },
+    greeting: {
+      nativeScript: 'ନମସ୍କାର ଭାଇ! କୁହନ୍ତୁ, କଣ ସାହାଯ୍ୟ କରିବି?',
+      romanized: 'Namaskaar bhaai! Kuhantu, kana saahaajya karibi?',
+      english: 'Hello brother! Tell me, how can I help?',
+      suggestedUserReplies: [
+        'How much to Lingaraj temple?',
+        'One cup of tea and chhena poda please.',
+      ],
+    },
+  },
+};
+
+const INDIC_REGEX = /[\u0900-\u0D7F]/;
+
+function hasIndic(text: string): boolean {
+  return INDIC_REGEX.test(text);
+}
+
+function normEq(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 export function getLanguageSample(code: LanguageCode): LanguageSample {
   return LANGUAGE_SAMPLES[code] ?? LANGUAGE_SAMPLES['kn-IN'];
 }
@@ -281,38 +1052,60 @@ export function mockBridgeTurn(req: BridgeTurnRequest): BridgeTurnResponse {
   const sample = getLanguageSample(req.languageCode);
   const lower = req.text.toLowerCase();
 
+  const isTransit =
+    lower.includes('meter') ||
+    lower.includes('auto') ||
+    lower.includes('station') ||
+    lower.includes('fare') ||
+    lower.includes('mylapore') ||
+    lower.includes('indiranagar') ||
+    lower.includes('go');
+  const isFood =
+    lower.includes('coffee') ||
+    lower.includes('chai') ||
+    lower.includes('tea') ||
+    lower.includes('dosa') ||
+    lower.includes('food');
+  const isGreeting =
+    lower.includes('hello') || lower.includes('hi') || lower.includes('namask') || lower.includes('vanakkam');
+
   let nativeScript = sample.politeReplyNative;
   let romanized = sample.politeReplyRomanized;
-  let translatedText =
-    req.speaker === 'user' ? sample.politeReplyNative : sample.politeReplyEnglish;
+  let sampleEnglish = sample.politeReplyEnglish;
 
-  if (lower.includes('meter') || lower.includes('auto') || lower.includes('station') || lower.includes('go')) {
+  if (isTransit) {
     nativeScript = sample.autoNative;
     romanized = sample.autoRomanized;
-    translatedText = req.speaker === 'user' ? sample.autoNative : sample.autoEnglish;
-  } else if (lower.includes('coffee') || lower.includes('chai') || lower.includes('tea') || lower.includes('food')) {
+    sampleEnglish = sample.autoEnglish;
+  } else if (isFood) {
     nativeScript = sample.foodNative;
     romanized = sample.foodRomanized;
-    translatedText = req.speaker === 'user' ? sample.foodNative : sample.foodEnglish;
-  } else if (lower.includes('hello') || lower.includes('hi') || lower.includes('namask')) {
+    sampleEnglish = sample.foodEnglish;
+  } else if (isGreeting) {
     nativeScript = sample.greetingNative;
     romanized = sample.greetingRomanized;
-    translatedText = req.speaker === 'user' ? sample.greetingNative : sample.greetingEnglish;
+    sampleEnglish = sample.greetingEnglish;
   }
 
-  const englishMeaning =
-    lower.includes('meter') || lower.includes('auto')
-      ? sample.autoEnglish
-      : lower.includes('coffee') || lower.includes('chai')
-        ? sample.foodEnglish
-        : lower.includes('hello') || lower.includes('hi')
-          ? sample.greetingEnglish
-          : req.speaker === 'user'
-            ? req.text
-            : sample.politeReplyEnglish;
+  const trimmedReq = req.text.trim();
+  let englishMeaning =
+    req.speaker === 'user' && trimmedReq && !hasIndic(trimmedReq)
+      ? trimmedReq
+      : sampleEnglish;
+
+  // Guarantee nativeScript, romanized, and englishMeaning are 3 distinct, non-Indic-for-meaning values
+  if (hasIndic(englishMeaning) || normEq(englishMeaning, nativeScript) || normEq(englishMeaning, romanized)) {
+    englishMeaning = sampleEnglish;
+  }
+  if (normEq(englishMeaning, nativeScript) || normEq(englishMeaning, romanized)) {
+    englishMeaning = `Polite ${req.languageName} phrase for ${req.city}`;
+  }
+
+  const translatedText = req.speaker === 'user' ? nativeScript : englishMeaning;
 
   return {
     translatedText,
+    englishMeaning,
     nativeScript,
     romanized,
     setuIntermediaryNote: sample.culturalTip,
@@ -329,7 +1122,7 @@ export function mockBridgeTurn(req: BridgeTurnRequest): BridgeTurnResponse {
       {
         title: sample.cityNoteTitle,
         content: sample.cityNoteContent,
-        category: lower.includes('coffee') || lower.includes('chai') ? 'food' : 'transit',
+        category: isFood ? 'food' : 'transit',
       },
     ],
     requestId: makeMockRequestId('bridge'),
@@ -345,37 +1138,104 @@ export function mockSimulateStranger(
   req: SimulateStrangerRequest
 ): SimulateStrangerResponse {
   const sample = getLanguageSample(req.languageCode);
+  const replies = LOCAL_STRANGER_REPLIES[req.languageCode] ?? LOCAL_STRANGER_REPLIES['kn-IN'];
   const lower = req.userMessageEnglish.toLowerCase();
 
-  const isFood = lower.includes('coffee') || lower.includes('chai') || lower.includes('sugar') || lower.includes('food');
-  const isPrice = lower.includes('much') || lower.includes('meter') || lower.includes('price') || lower.includes('auto');
+  let chosen: LocalReplyTemplate;
+  let noteCategory: 'food' | 'transit' | 'place' | 'etiquette' = 'etiquette';
 
-  const localNativeScript = isFood
-    ? sample.foodNative
-    : isPrice
-      ? sample.autoNative
-      : sample.greetingNative;
-  const localRomanized = isFood
-    ? sample.foodRomanized
-    : isPrice
-      ? sample.autoRomanized
-      : sample.greetingRomanized;
-  const englishMeaning = isFood
-    ? `Sure! ${sample.foodEnglish}`
-    : isPrice
-      ? `Yes, hop in—${sample.autoEnglish}`
-      : `${sample.greetingEnglish} How can I help you today?`;
+  if (
+    lower.includes('coffee') ||
+    lower.includes('chai') ||
+    lower.includes('tea') ||
+    lower.includes('sugar') ||
+    lower.includes('food') ||
+    lower.includes('dosa') ||
+    lower.includes('pongal') ||
+    lower.includes('vadai') ||
+    lower.includes('vada') ||
+    lower.includes('sambar') ||
+    lower.includes('lassi') ||
+    lower.includes('biscuit') ||
+    lower.includes('khaman')
+  ) {
+    chosen = replies.food;
+    noteCategory = 'food';
+  } else if (
+    lower.includes('meter')
+  ) {
+    chosen = replies.meter;
+    noteCategory = 'transit';
+  } else if (
+    lower.includes('reduce') ||
+    lower.includes('less') ||
+    lower.includes('discount') ||
+    lower.includes('cheap') ||
+    /\b(60|70|80|90|100|110)\b/.test(lower)
+  ) {
+    chosen = replies.discount;
+    noteCategory = 'transit';
+  } else if (
+    lower.includes('stop') ||
+    lower.includes('drop') ||
+    lower.includes('pull over') ||
+    lower.includes('right here') ||
+    lower.includes('corner') ||
+    lower.includes('gate')
+  ) {
+    chosen = replies.stop;
+    noteCategory = 'transit';
+  } else if (
+    lower.includes('where') ||
+    lower.includes('way') ||
+    lower.includes('direction') ||
+    lower.includes('left') ||
+    lower.includes('right') ||
+    lower.includes('near') ||
+    lower.includes('far') ||
+    lower.includes('walk')
+  ) {
+    chosen = replies.directions;
+    noteCategory = 'place';
+  } else if (
+    lower.includes('how much') ||
+    lower.includes('fare') ||
+    lower.includes('price') ||
+    lower.includes('cost') ||
+    lower.includes('rupee') ||
+    lower.includes('auto') ||
+    lower.includes('taxi') ||
+    lower.includes('mylapore') ||
+    lower.includes('indiranagar') ||
+    lower.includes('dadar') ||
+    lower.includes('station')
+  ) {
+    chosen = replies.fare;
+    noteCategory = 'transit';
+  } else if (
+    lower.includes('thank') ||
+    lower.includes('upi') ||
+    lower.includes('pay') ||
+    lower.includes('change') ||
+    lower.includes('bye')
+  ) {
+    chosen = replies.thanks;
+    noteCategory = 'etiquette';
+  } else {
+    chosen = replies.greeting;
+    noteCategory = 'etiquette';
+  }
 
   return {
-    localNativeScript,
-    localRomanized,
-    englishMeaning,
+    localNativeScript: chosen.nativeScript,
+    localRomanized: chosen.romanized,
+    englishMeaning: chosen.english,
     setuCulturalNote: sample.culturalTip,
     extractedVocab: [
       {
-        nativeScript: localNativeScript,
-        romanized: localRomanized,
-        english: englishMeaning,
+        nativeScript: chosen.nativeScript,
+        romanized: chosen.romanized,
+        english: chosen.english,
         culturalNote: sample.culturalTip,
       },
     ],
@@ -383,16 +1243,18 @@ export function mockSimulateStranger(
       {
         title: sample.cityNoteTitle,
         content: sample.cityNoteContent,
-        category: isFood ? 'food' : 'etiquette',
+        category: noteCategory,
       },
     ],
-    suggestedUserReplies: [
+    suggestedUserReplies: chosen.suggestedUserReplies ?? [
       'Thank you! Could you please say that once more slowly?',
       'That works for me—here is the UPI payment.',
     ],
     requestId: makeMockRequestId('sim'),
     latencyMs: 38,
+    cached: false,
     mocked: true,
+    warnings: null,
     guardrailStatus: getGuardrailStatus(req.sessionId),
   };
 }
@@ -423,6 +1285,7 @@ export function mockStt(languageCode: LanguageCode | string, sessionId?: string)
   return {
     transcript: `${sample.greetingNative} (${sample.greetingRomanized})`,
     languageCode: code,
+    cached: false,
     mocked: true,
     requestId: makeMockRequestId('stt'),
     latencyMs: 35,
@@ -469,6 +1332,7 @@ export function mockPrepPack(req: PrepPackRequest, cached = false): PrepPackResp
     mocked: true,
     requestId: makeMockRequestId('prep'),
     latencyMs: 32,
+    warnings: null,
     guardrailStatus: getGuardrailStatus(req.sessionId),
   };
 }
@@ -524,7 +1388,9 @@ export function mockPracticeEval(req: PracticeEvalRequest): PracticeEvalResponse
     naturalAlternative: req.targetNative,
     requestId: makeMockRequestId('prism'),
     latencyMs: 28,
+    cached: false,
     mocked: true,
+    warnings: null,
     guardrailStatus: getGuardrailStatus(req.sessionId),
   };
 }

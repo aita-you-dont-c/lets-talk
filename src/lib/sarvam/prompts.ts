@@ -12,6 +12,7 @@ import { clampConversationHistory } from './guardrails';
 
 export interface BridgePromptPayload {
   translatedText: string;
+  englishMeaning?: string;
   nativeScript: string;
   romanized: string;
   setuIntermediaryNote: string;
@@ -61,6 +62,100 @@ const VALID_PREP_CATEGORIES: ReadonlySet<PrepCategory> = new Set([
   'food',
   'etiquette',
 ]);
+
+const INDIC_SCRIPT_REGEX = /[\u0900-\u0D7F]/;
+
+export function containsIndicScript(text: string): boolean {
+  return INDIC_SCRIPT_REGEX.test(text);
+}
+
+export function normalizeForCompare(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenizeAlphanumeric(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+const FARE_QUESTION_PATTERN =
+  /\b(how much|what(?:'s| is) the fare|how many rupees|kitna|evvalavu|eshtu|entha|kiti)\b/i;
+
+export function isEchoingUserMessage(
+  userMessages: string[],
+  candidateEnglish: string
+): boolean {
+  const cleanCandidate = candidateEnglish.trim();
+  if (!cleanCandidate) return false;
+
+  const candNorm = cleanCandidate
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const candTokens = tokenizeAlphanumeric(cleanCandidate);
+  const candTokenSet = new Set(candTokens);
+  const candIsQuestion = cleanCandidate.includes('?');
+  const candAsksFare =
+    /\bhow much\b/i.test(cleanCandidate) &&
+    (candIsQuestion ||
+      /\b(will it be|is it|does it cost|fare|cost|charge|to )\b/i.test(cleanCandidate));
+
+  for (const rawUser of userMessages) {
+    const cleanUser = rawUser.trim();
+    if (!cleanUser) continue;
+
+    const userNorm = cleanUser
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!userNorm || !candNorm) continue;
+
+    // Exact normalized echo
+    if (candTokens.length >= 2 && candNorm === userNorm) {
+      return true;
+    }
+
+    // Repeating a "how much..." fare question back when the user just asked a fare question
+    const userAsksFare = FARE_QUESTION_PATTERN.test(cleanUser);
+    if (userAsksFare && candAsksFare) {
+      return true;
+    }
+
+    // High token overlap (>75%) with the user's utterance/question
+    const userTokens = tokenizeAlphanumeric(cleanUser);
+    const userTokenSet = new Set(userTokens);
+    if (userTokenSet.size === 0 || candTokenSet.size < 3) continue;
+
+    let overlap = 0;
+    for (const token of candTokenSet) {
+      if (userTokenSet.has(token)) overlap += 1;
+    }
+    const candOverlapRatio = overlap / candTokenSet.size;
+    const userOverlapRatio = overlap / userTokenSet.size;
+    const userIsQuestion = cleanUser.includes('?');
+    const candStartsWithAffirmation = /^(yes|yeah|sure|okay|ok|alright|no|sorry|it will be|it is|that is)\b/i.test(
+      cleanCandidate
+    );
+
+    if (
+      candOverlapRatio > 0.75 &&
+      (userOverlapRatio >= 0.6 || (userIsQuestion && (candIsQuestion || !candStartsWithAffirmation)))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 export function sanitizeCityNoteCategory(
   value: unknown,
@@ -157,8 +252,15 @@ export function buildBridgePrompts(req: BridgeTurnRequest): {
     `You are the Let's Talk local bridge, a warm, street-smart third-person AI language & cultural intermediary helping a traveler in ${req.city} communicate naturally in ${req.languageName} (${req.languageCode}).`,
     'Speak like a real respectful local—never stiff textbook translations.',
     'Return ONLY valid JSON with these exact keys:',
-    '{"translatedText":string,"nativeScript":string,"romanized":string,"setuIntermediaryNote":string,"politenessScore":number,"extractedVocab":[{"nativeScript":string,"romanized":string,"english":string,"culturalNote":string}],"extractedCityNotes":[{"title":string,"content":string,"category":"etiquette"|"place"|"food"|"transit"|"slang"}]}',
-    'Rules: keep setuIntermediaryNote under 18 words; politenessScore 0-100; extract 1-2 useful vocab items and 0-1 crisp city/culture note.',
+    '{"translatedText":string,"englishMeaning":string,"nativeScript":string,"romanized":string,"setuIntermediaryNote":string,"politenessScore":number,"extractedVocab":[{"nativeScript":string,"romanized":string,"english":string,"culturalNote":string}],"extractedCityNotes":[{"title":string,"content":string,"category":"etiquette"|"place"|"food"|"transit"|"slang"}]}',
+    'Strict 3-line fidelity rules:',
+    `- nativeScript: natural street ${req.languageName} in native script ONLY.`,
+    '- romanized: EXACT word-for-word phonetic Latin transliteration of nativeScript in the same word order. Never drop, invent, or substitute words (every native word must map phonetically to its matching romanized word).',
+    req.speaker === 'user'
+      ? '- englishMeaning: clear plain English meaning of what the traveler is saying (NEVER native Indic script). Keep translatedText as the polite target-language nativeScript phrase.'
+      : '- englishMeaning AND translatedText: clear plain English translation of what the local said (NEVER native Indic script).',
+    '- nativeScript, romanized, and englishMeaning must be 3 distinct, non-duplicate strings.',
+    '- Keep JSON compact (<180 tokens): setuIntermediaryNote in concise English under 14 words; politenessScore 0-100; include exactly 1 key extractedVocab item (short <10-word culturalNote) and 0-1 brief extractedCityNotes item only when a local place/custom appears.',
   ].join('\n');
 
   const user = [
@@ -185,15 +287,24 @@ export function buildSimulateStrangerPrompts(req: SimulateStrangerRequest): {
 
   const system = [
     `You are roleplaying a realistic, friendly local ${req.localRole} in ${req.city} speaking natural street ${req.languageName} (${req.languageCode}), with Let's Talk adding a brief cultural note.`,
+    `CRITICAL SPEAKER-ROLE LOCK: The latest user message is what the traveler/passenger/customer JUST asked or said to YOU. You MUST reply strictly IN CHARACTER as the ${req.localRole} answering or responding to them (for example: an auto driver quotes a realistic rupee fare or agrees/declines the meter; a vendor/waiter confirms the order, spice level, or total price; a local gives a short landmark direction).`,
+    'NEVER repeat, translate, paraphrase, or echo the traveler\'s question back as your own line. Never ask "how much" for the passenger\'s fare when the passenger just asked you how much!',
     'Return ONLY valid JSON with these exact keys:',
     '{"localNativeScript":string,"localRomanized":string,"englishMeaning":string,"setuCulturalNote":string,"extractedVocab":[{"nativeScript":string,"romanized":string,"english":string,"culturalNote":string}],"extractedCityNotes":[{"title":string,"content":string,"category":"etiquette"|"place"|"food"|"transit"|"slang"}],"suggestedUserReplies":[string,string]}',
-    'Rules: localNativeScript must be in the native script of the language (1-2 short conversational sentences); provide 1-2 extractedVocab items, 0-1 extractedCityNotes, and 2 short natural suggestedUserReplies in English.',
+    'Rules:',
+    `- localNativeScript: 1-2 short conversational sentences in ${req.languageName} native script spoken BY the ${req.localRole}.`,
+    '- localRomanized: EXACT word-for-word phonetic Latin transliteration of localNativeScript in the exact same word order (do not drop, invent, or substitute words).',
+    '- englishMeaning: clear plain English translation of localNativeScript (NEVER native Indic script).',
+    '- setuCulturalNote: concise English tip under 18 words.',
+    '- ALWAYS provide 1-2 extractedVocab items (never empty), 0-1 extractedCityNotes, and 2 short natural suggestedUserReplies in English for the traveler to respond with next.',
   ].join('\n');
 
   const user = [
     `Scenario: ${req.scenario}`,
+    `Your role (reply ONLY as this person): ${req.localRole}`,
     `Recent turns:\n${contextText}`,
-    `Traveler just said: "${req.userMessageEnglish}"`,
+    `Traveler/passenger JUST said to you: "${req.userMessageEnglish}"`,
+    `Reply now IN CHARACTER as the ${req.localRole} answering the traveler's message above.`,
   ].join('\n');
 
   return { system, user };
@@ -207,7 +318,7 @@ export function buildPrepPackPrompts(req: PrepPackRequest): {
     `You are the Let's Talk language guide, creating a pocket survival phrase pack for a traveler in ${req.city} learning ${req.languageName} (${req.languageCode}).`,
     'Return ONLY valid JSON with this exact schema:',
     '{"phrases":[{"category":"greetings"|"polite"|"numbers"|"transit"|"food"|"etiquette","english":string,"nativeScript":string,"romanized":string,"culturalTip":string}]}',
-    'Provide exactly 4 practical, street-authentic everyday phrases (never archaic textbook lines). Keep culturalTip under 16 words.',
+    'Provide exactly 4 practical, street-authentic everyday phrases (never archaic textbook lines). Keep culturalTip under 16 words in English.',
   ].join('\n');
 
   const user = `City: ${req.city}\nLanguage: ${req.languageName} (${req.languageCode})\nCategory: ${req.category}\nTopic: ${req.topic}`;
@@ -227,7 +338,7 @@ export function buildPracticeCoachPrompts(
     `You are the Let's Talk ${req.languageName} speaking coach in ${req.city}.`,
     'Return ONLY valid JSON with these exact keys:',
     '{"feedbackTip":string,"naturalAlternative":string}',
-    'Write feedbackTip in clear English (under 22 words, warm, specific, and practical; include romanized pronunciation hints if helpful).',
+    `CRITICAL: Write feedbackTip strictly in clear, encouraging English ONLY (under 22 words, warm, specific, and practical). NEVER write feedbackTip in ${req.languageName} native script—beginners need English coaching, referencing romanized pronunciation (e.g., "${req.targetRomanized}") where helpful.`,
   ].join('\n');
 
   const user = [

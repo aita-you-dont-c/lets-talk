@@ -899,6 +899,7 @@ export function createSeededBengaluruDiary(): Diary {
         originalText: 'ಇಂದಿರಾನಗರ ನೂರು ಅಡಿ ರೋಡ್‌ಗೆ ನೂರೈವತ್ತು ರೂಪಾಯಿ ಆಗುತ್ತೆ.',
         originalLanguage: 'kn-IN',
         translatedText: 'It will be 150 rupees to Indiranagar 100 Feet Road.',
+        englishMeaning: 'It will be 150 rupees to Indiranagar 100 Feet Road.',
         nativeScript: 'ಇಂದಿರಾನಗರ ನೂರು ಅಡಿ ರೋಡ್‌ಗೆ ನೂರೈವತ್ತು ರೂಪಾಯಿ ಆಗುತ್ತೆ.',
         romanized: 'Indiranagar nooru adi road-ge nooraivattu roopayi aagutte.',
         setuIntermediaryNote:
@@ -914,6 +915,7 @@ export function createSeededBengaluruDiary(): Diary {
         originalText: 'Hello, can you please reduce it a little? Is 120 rupees okay?',
         originalLanguage: 'en-IN',
         translatedText: 'ನಮಸ್ಕಾರ, ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ. ನೂರ ಇಪ್ಪತ್ತು ರೂಪಾಯಿ ಪರವಾಗಿಲ್ಲವಾ?',
+        englishMeaning: 'Hello, can you please reduce it a little? Is 120 rupees okay?',
         nativeScript: 'ನಮಸ್ಕಾರ, ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ. ನೂರ ಇಪ್ಪತ್ತು ರೂಪಾಯಿ ಪರವಾಗಿಲ್ಲವಾ?',
         romanized: 'Namaskara, swalpa kadime maadi. Noora ippattu roopayi paravaagillavaa?',
         setuIntermediaryNote:
@@ -930,6 +932,7 @@ export function createSeededBengaluruDiary(): Diary {
         originalText: 'Please stop right here at the coffee shop corner. Thank you!',
         originalLanguage: 'en-IN',
         translatedText: 'ಕಾಫಿ ಶಾಪ್ ಹತ್ತಿರ ಇಲ್ಲಿ ನಿಲ್ಲಿಸಿ. ತುಂಬಾ ಧನ್ಯವಾದಗಳು!',
+        englishMeaning: 'Please stop right here at the coffee shop corner. Thank you!',
         nativeScript: 'ಕಾಫಿ ಶಾಪ್ ಹತ್ತಿರ ಇಲ್ಲಿ ನಿಲ್ಲಿಸಿ. ತುಂಬಾ ಧನ್ಯವಾದಗಳು!',
         romanized: 'Coffee shop hattira illi nillisi. Tumba dhanyavaadagalu!',
         setuIntermediaryNote:
@@ -955,6 +958,9 @@ export function createSeededBengaluruDiary(): Diary {
     tagline: preset.tagline,
     createdAt: now,
     updatedAt: now,
+    lastVisitedAt: now,
+    nativeScriptBadge: 'ಕನ್ನಡ',
+    pinnedPhraseIds: ['prep-blr-1', 'prep-blr-2'],
     prepPhrases,
     encounters: [seededEncounter],
     vocab,
@@ -963,9 +969,169 @@ export function createSeededBengaluruDiary(): Diary {
   };
 }
 
+export function createSeededDormantChennaiDiary(): Diary {
+  const preset = CITY_PRESETS.find((p) => p.id === 'chennai-ta') ?? CITY_PRESETS[1];
+  const sixWeeksAgo = '2026-11-12T09:00:00.000Z';
+  const encounterId = 'enc-che-mylapore-1';
+
+  const prepPhrases: PrepPhrase[] = preset.starterPhrases.map((phrase, index) => ({
+    ...phrase,
+    id: `prep-che-${index + 1}`,
+    practicedCount: index === 0 ? 1 : 0,
+  }));
+
+  const vocab: VocabItem[] = [
+    {
+      id: 'vocab-che-1',
+      nativeScript: 'வணக்கம்',
+      romanized: 'Vanakkam',
+      english: 'Hello / Respectful greeting',
+      context: 'Greeting the auto driver near Luz Corner.',
+      culturalNote: 'Pairs naturally with a slight nod before asking directions.',
+      masteryScore: 82,
+      attempts: 1,
+      lastPracticedAt: sixWeeksAgo,
+      sourceEncounterId: encounterId,
+      createdAt: sixWeeksAgo,
+      readySolo: true,
+    },
+    {
+      id: 'vocab-che-2',
+      nativeScript: 'மயிலாப்பூருக்கு எவ்வளவு?',
+      romanized: 'Mylapore-ukku evvalavu?',
+      english: 'How much to Mylapore?',
+      context: 'Confirming auto fare upfront before stepping in.',
+      culturalNote: 'Friendly direct phrasing used daily around Luz Corner.',
+      masteryScore: 62,
+      attempts: 1,
+      lastPracticedAt: sixWeeksAgo,
+      sourceEncounterId: encounterId,
+      createdAt: sixWeeksAgo,
+    },
+    {
+      id: 'vocab-che-3',
+      nativeScript: 'ஒரு ஸ்ட்ராங் டிகிரி காபி கொடுங்க',
+      romanized: 'Oru strong degree coffee kodunga',
+      english: 'One strong degree coffee, please',
+      context: 'Morning coffee order after walking around the temple tank.',
+      culturalNote: 'Polite "-nga" suffix keeps counter requests warm and respectful.',
+      masteryScore: 58,
+      attempts: 0,
+      sourceEncounterId: encounterId,
+      createdAt: sixWeeksAgo,
+    },
+  ];
+
+  const cityNotes: CityNote[] = [
+    {
+      id: 'note-che-1',
+      title: 'Mylapore morning walks & flower markets',
+      content:
+        'Around Kapaleeshwarar Temple between 6:30–8:30 AM, jasmine garlands are sold by the muzham (arm-length). Saying "Konjam kooda vekkunga" often earns a friendly extra sprig.',
+      category: 'place',
+      sourceEncounterId: encounterId,
+      createdAt: sixWeeksAgo,
+    },
+    {
+      id: 'note-che-2',
+      title: 'Respectful -nga endings in Chennai Tamil',
+      content:
+        'Ending verbs with "-nga" (kodunga, vaanga, ponga) turns commands into polite requests — use anna/akka and -nga rather than Telugu andi/garu or Kannada -ri.',
+      category: 'etiquette',
+      sourceEncounterId: encounterId,
+      createdAt: sixWeeksAgo,
+    },
+  ];
+
+  const pastEncounter: Encounter = {
+    id: encounterId,
+    title: 'Auto to Kapaleeshwarar Temple tank',
+    locationLabel: 'Luz Corner → Mylapore',
+    scenario: 'Asking fare to the temple tank and grabbing degree coffee',
+    isSimulated: false,
+    startedAt: sixWeeksAgo,
+    endedAt: '2026-11-12T09:14:00.000Z',
+    summary:
+      'Agreed cleanly on ₹80 to the temple tank and picked up Mylapore flower-market timing notes.',
+    turns: [
+      {
+        id: 'turn-che-1',
+        speaker: 'user',
+        originalText: 'Hello, how much to Mylapore temple tank?',
+        originalLanguage: 'en-IN',
+        translatedText: 'வணக்கம் அண்ணா, மயிலாப்பூர் கோயில் குளத்துக்கு எவ்வளவு ஆகும்?',
+        englishMeaning: 'Hello, how much to Mylapore temple tank?',
+        nativeScript: 'வணக்கம் அண்ணா, மயிலாப்பூர் கோயில் குளத்துக்கு எவ்வளவு ஆகும்?',
+        romanized: 'Vanakkam anna, Mylapore koyil kulathukku evvalavu aagum?',
+        setuIntermediaryNote: 'Opening with Vanakkam + anna sets a warm respectful tone.',
+        politenessScore: 0.93,
+        timestamp: sixWeeksAgo,
+        latencyMs: 810,
+        capturedCount: 2,
+      },
+      {
+        id: 'turn-che-2',
+        speaker: 'local',
+        originalText: 'எண்பது ரூபாய் ஆகும் சார், ஏறுங்க.',
+        originalLanguage: 'ta-IN',
+        translatedText: 'It will be 80 rupees sir, please hop in.',
+        englishMeaning: 'It will be 80 rupees sir, please hop in.',
+        nativeScript: 'எண்பது ரூபாய் ஆகும் சார், ஏறுங்க.',
+        romanized: 'Enbadhu roobaai aagum sir, yerunga.',
+        setuIntermediaryNote: 'Fair short-hop fare; "yerunga" uses polite -nga form.',
+        politenessScore: 0.9,
+        timestamp: '2026-11-12T09:01:00.000Z',
+        latencyMs: 740,
+        capturedCount: 1,
+      },
+    ],
+    capturedVocabIds: vocab.map((v) => v.id),
+    capturedNoteIds: cityNotes.map((n) => n.id),
+  };
+
+  return {
+    id: 'diary-chennai-dormant',
+    city: preset.city,
+    stateRegion: preset.stateRegion,
+    languageName: preset.languageName,
+    languageCode: preset.languageCode,
+    scriptName: preset.scriptName,
+    speakerVoice: preset.speakerVoice,
+    tagline: preset.tagline,
+    createdAt: sixWeeksAgo,
+    updatedAt: sixWeeksAgo,
+    lastVisitedAt: sixWeeksAgo,
+    nativeScriptBadge: 'தமிழ்',
+    pinnedPhraseIds: ['prep-che-1', 'prep-che-2'],
+    prepPhrases,
+    encounters: [pastEncounter],
+    vocab,
+    cityNotes,
+    practiceAttempts: [],
+  };
+}
+
+const SCRIPT_BADGES: Record<LanguageCode, string> = {
+  'kn-IN': 'ಕನ್ನಡ',
+  'ta-IN': 'தமிழ்',
+  'mr-IN': 'मराठी',
+  'te-IN': 'తెలుగు',
+  'hi-IN': 'हिन्दी',
+  'bn-IN': 'বাংলা',
+  'ml-IN': 'മലയാളം',
+  'gu-IN': 'ગુજરાતી',
+  'pa-IN': 'ਪੰਜਾਬੀ',
+  'od-IN': 'ଓଡ଼ିଆ',
+};
+
 export function createDiaryFromPreset(preset: CityPreset): Diary {
   const now = new Date().toISOString();
   const slug = `${preset.id}-${Date.now().toString(36)}`;
+  const prepPhrases = preset.starterPhrases.map((phrase, index) => ({
+    ...phrase,
+    id: `prep-${slug}-${index + 1}`,
+    practicedCount: 0,
+  }));
 
   return {
     id: `diary-${slug}`,
@@ -978,11 +1144,10 @@ export function createDiaryFromPreset(preset: CityPreset): Diary {
     tagline: preset.tagline,
     createdAt: now,
     updatedAt: now,
-    prepPhrases: preset.starterPhrases.map((phrase, index) => ({
-      ...phrase,
-      id: `prep-${slug}-${index + 1}`,
-      practicedCount: 0,
-    })),
+    lastVisitedAt: now,
+    nativeScriptBadge: SCRIPT_BADGES[preset.languageCode] ?? preset.scriptName,
+    pinnedPhraseIds: prepPhrases.slice(0, 2).map((p) => p.id),
+    prepPhrases,
     encounters: [],
     vocab: [],
     cityNotes: preset.starterCityNotes.map((note, index) => ({
@@ -1035,6 +1200,9 @@ export function createCustomDiary(input: CreateCustomDiaryInput): Diary {
       `Daily street conversations & local discoveries in ${input.city.trim()}`,
     createdAt: now,
     updatedAt: now,
+    lastVisitedAt: now,
+    nativeScriptBadge: SCRIPT_BADGES[input.languageCode] ?? input.scriptName,
+    pinnedPhraseIds: starterPhrases.slice(0, 2).map((p) => p.id),
     prepPhrases: starterPhrases,
     encounters: [],
     vocab: [],
