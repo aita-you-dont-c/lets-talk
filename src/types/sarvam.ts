@@ -5,7 +5,8 @@ export type SarvamProduct =
   | 'saaras_v4'
   | 'bulbul_tts'
   | 'mayura_translate'
-  | 'sarvam_prism';
+  | 'sarvam_prism'
+  | 'document_ai';
 
 export type FunnelEventName =
   | 'diary_created'
@@ -13,6 +14,7 @@ export type FunnelEventName =
   | 'bridge_turn_completed'
   | 'diary_item_auto_captured'
   | 'leisure_practice_completed'
+  | 'sign_scanned'
   | 'feedback_submitted';
 
 export interface GuardrailStatus {
@@ -217,6 +219,40 @@ export interface PracticeEvalResponse {
   verdict: PracticeVerdict;
   feedbackTip: string;
   naturalAlternative?: string;
+  requestId: string;
+  latencyMs: number;
+  cached: boolean;
+  mocked: boolean;
+  warnings: string | null;
+  guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
+}
+
+export type SignDocumentType =
+  | 'signboard'
+  | 'menu'
+  | 'transit'
+  | 'fare_card'
+  | 'notice'
+  | 'other';
+
+export interface SignScanItem {
+  english: string;
+  romanized: string;
+  nativeScript: string;
+  note?: string;
+}
+
+export interface SignScanResponse {
+  documentType: SignDocumentType;
+  headlineEnglish: string;
+  navigationTip: string;
+  rawExtractedText: string;
+  items: SignScanItem[];
+  suggestedCityNote?: ExtractedCityNotePayload;
+  pageCount: number;
+  blockCount: number;
+  jobId: string;
   requestId: string;
   latencyMs: number;
   cached: boolean;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
   ChevronDown,
   FlaskConical,
   Layers,
@@ -36,7 +37,9 @@ import {
   unlockAudioContext,
 } from '@/lib/audio';
 import {
+  addCityNoteToDiary,
   addDiary,
+  addVocabItemToDiary,
   appendPrepPhrasesToDiary,
   appendTurnAndCaptures,
   clearSimulatedFromDiary,
@@ -85,6 +88,7 @@ import { FlipGlanceOverlay } from '@/components/FlipGlanceOverlay';
 import { SouvenirScreen } from '@/components/SouvenirScreen';
 import { LeisureScreen } from '@/components/LeisureScreen';
 import { SpokenDrillModal } from '@/components/SpokenDrillModal';
+import { SignScannerModal } from '@/components/SignScannerModal';
 import { CitySwitcherSheet } from '@/components/CitySwitcherSheet';
 import { TelemetryRail } from '@/components/TelemetryRail';
 
@@ -109,6 +113,7 @@ export function InternalTestingApp() {
   const [prepInitialCategory, setPrepInitialCategory] = useState<PrepCategory | 'all'>('all');
   const [prepRefresherFlag, setPrepRefresherFlag] = useState(false);
   const [citySwitcherOpen, setCitySwitcherOpen] = useState(false);
+  const [signScannerOpen, setSignScannerOpen] = useState(false);
   const [telemetryDrawerOpen, setTelemetryDrawerOpen] = useState(false);
 
   const [simulatedScenario, setSimulatedScenario] = useState<SimulatedScenario | null>(null);
@@ -795,6 +800,19 @@ export function InternalTestingApp() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                stopAudio();
+                setSignScannerOpen(true);
+              }}
+              aria-label="Scan street sign or menu"
+              title="Scan street sign or menu"
+              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-[#d4d4d4] bg-[#f5f5f4] text-[#111111] transition hover:border-[#111111]"
+            >
+              <Camera className="h-4 w-4" aria-hidden="true" />
+            </button>
+
             <span
               className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold ${
                 guardrails?.mockMode
@@ -855,6 +873,10 @@ export function InternalTestingApp() {
               setPrepInitialCategory(cat);
               setPrepRefresherFlag(false);
               setRoute('prep');
+            }}
+            onOpenSignScanner={() => {
+              stopAudio();
+              setSignScannerOpen(true);
             }}
             onLaunchSimulated={handleLaunchDefaultSim}
             onOpenCitySwitcher={() => setCitySwitcherOpen(true)}
@@ -1192,6 +1214,56 @@ export function InternalTestingApp() {
             stopAudio();
             setDrillVocab(null);
           }}
+        />
+      )}
+
+      {/* Document AI Street Sign & Menu Camera Modal */}
+      {signScannerOpen && (
+        <SignScannerModal
+          diary={activeDiary}
+          sessionId={sessionId}
+          isOffline={isOffline}
+          activeAudioId={activeAudioId}
+          onPlayAudio={(opts) => void handlePlayAudio(opts)}
+          onStopAudio={stopAudio}
+          onSaveCityNote={(payload) => {
+            let added = false;
+            updateDiaryById(activeDiary.id, (d) => {
+              const res = addCityNoteToDiary(d, payload);
+              added = res.added;
+              return res.diary;
+            });
+            showToast(
+              added
+                ? `Saved city note to ${activeDiary.city}`
+                : `Already in ${activeDiary.city} city notes`
+            );
+            return added;
+          }}
+          onSaveSpokenPhrase={(payload) => {
+            let added = false;
+            updateDiaryById(activeDiary.id, (d) => {
+              const res = addVocabItemToDiary(d, payload);
+              added = res.added;
+              return res.diary;
+            });
+            showToast(
+              added
+                ? `Saved "${payload.romanized}" to spoken phrasebook`
+                : `"${payload.romanized}" is already in your phrasebook`
+            );
+            return added;
+          }}
+          onOpenBridge={() => {
+            stopAudio();
+            setSignScannerOpen(false);
+            setSimulatedScenario(null);
+            setRoute('bridge');
+          }}
+          onGuardrailUpdate={handleGuardrailUpdate}
+          onApiTelemetry={recordApiTelemetry}
+          onRecordFunnel={() => recordFunnel('sign_scanned')}
+          onClose={() => setSignScannerOpen(false)}
         />
       )}
 

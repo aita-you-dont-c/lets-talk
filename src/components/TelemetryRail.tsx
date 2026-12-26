@@ -204,6 +204,8 @@ export function TelemetryRail({
           </span>
           <span className="text-[#525252]">Sarvam Prism</span>
           <span className="text-right font-bold">{telemetry?.productCounts.sarvam_prism ?? 0}</span>
+          <span className="text-[#525252]">Document AI (Vision)</span>
+          <span className="text-right font-bold">{telemetry?.productCounts.document_ai ?? 0}</span>
           <span className="col-span-2 mt-1 border-t border-[#d4d4d4] pt-1 text-[11px] text-[#525252]">
             Expressive TTS: <strong className="text-[#111111]">{latestTtsLabel}</strong>
           </span>
@@ -251,7 +253,7 @@ export function TelemetryRail({
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 rounded-lg border border-dashed border-[#737373] bg-[#ebebea] px-2.5 py-2 text-xs font-semibold text-[#111111]">
           <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Zero raw audio stored</span>
+          <span>Zero raw audio or photos stored</span>
         </div>
 
         <button

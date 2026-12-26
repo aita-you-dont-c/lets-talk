@@ -158,6 +158,28 @@
   letter-spacing: 0 !important;
 }
 
+.indic-pa {
+  font-family:
+    "Noto Sans Gurmukhi",
+    "Mukta Mahee",
+    "Gurmukhi MN",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.55;
+  letter-spacing: 0 !important;
+}
+
+.indic-od {
+  font-family:
+    "Noto Sans Oriya",
+    "Oriya Sangam MN",
+    "Kalinga",
+    "Nirmala UI",
+    sans-serif;
+  line-height: 1.6;
+  letter-spacing: 0 !important;
+}
+
 /* Non-color-only semantic patterns */
 .pattern-warn {
   border: 2px dashed var(--border-strong);

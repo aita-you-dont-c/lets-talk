@@ -8,6 +8,8 @@ import type {
   PracticeVerdict,
   PrepPackRequest,
   PrepPackResponse,
+  SignDocumentType,
+  SignScanResponse,
   SimulateStrangerRequest,
   SimulateStrangerResponse,
   SttResponse,
@@ -1392,5 +1394,205 @@ export function mockPracticeEval(req: PracticeEvalRequest): PracticeEvalResponse
     mocked: true,
     warnings: null,
     guardrailStatus: getGuardrailStatus(req.sessionId),
+  };
+}
+
+interface MockSignTemplate {
+  documentType: SignDocumentType;
+  headlineEnglish: string;
+  navigationTip: string;
+  rawExtractedText: string;
+  items: SignScanResponse['items'];
+  suggestedCityNote: NonNullable<SignScanResponse['suggestedCityNote']>;
+}
+
+const MOCK_SIGN_SCANS: Record<LanguageCode, MockSignTemplate> = {
+  'kn-IN': {
+    documentType: 'menu',
+    headlineEnglish: 'Darshini breakfast board: Masala Dosa ₹60, Idli-Vada ₹45, Filter Coffee ₹20 — pay at token counter first.',
+    navigationTip: 'Pay at the cash desk first and hand the printed token to the tiffin counter; say "By-two coffee" to split one cup.',
+    rawExtractedText: 'ಮಸಾಲೆ ದೋಸೆ ₹60\nಇಡ್ಲಿ ವಡೆ ₹45\nಫಿಲ್ಟರ್ ಕಾಫಿ ₹20\nಮೊದಲು ಟೋಕನ್ ತೆಗೆದುಕೊಳ್ಳಿ',
+    items: [
+      { english: 'Masala Dosa (₹60)', romanized: 'Masaale Dose', nativeScript: 'ಮಸಾಲೆ ದೋಸೆ', note: 'Crispy spiced potato crepe' },
+      { english: 'Idli Vada (₹45)', romanized: 'Idli Vade', nativeScript: 'ಇಡ್ಲಿ ವಡೆ', note: 'Steamed rice cake + crisp lentil donut' },
+      { english: 'Filter Coffee (₹20)', romanized: 'Filter Kaafi', nativeScript: 'ಫಿಲ್ಟರ್ ಕಾಫಿ', note: 'Ask for "Sakkare kammi" for less sugar' },
+      { english: 'Take a token first', romanized: 'Modalu token tegedukolli', nativeScript: 'ಮೊದಲು ಟೋಕನ್ ತೆಗೆದುಕೊಳ್ಳಿ', note: 'Self-service counter rule' },
+    ],
+    suggestedCityNote: {
+      title: 'Darshini token-first ordering',
+      content: 'At Bengaluru standing darshinis, pay at the cash counter first ("Modalu token tegedukolli"), then hand the slip to the kitchen window.',
+      category: 'food',
+    },
+  },
+  'ta-IN': {
+    documentType: 'transit',
+    headlineEnglish: 'MTC Bus Board: Route 21G to Mylapore Tank via Luz Corner — board from the rear door.',
+    navigationTip: 'Tell the conductor "Mylapore Tank onnu" (one ticket to Mylapore Tank) and keep small change handy.',
+    rawExtractedText: 'வழி 21G · மயிலாப்பூர் குளம்\nலஸ் கார்னர் வழியாக\nபின்புறம் ஏறவும்',
+    items: [
+      { english: 'Mylapore Temple Tank', romanized: 'Mylapore Kulam', nativeScript: 'மயிலாப்பூர் குளம்', note: 'Final stop on route 21G' },
+      { english: 'Via Luz Corner', romanized: 'Luz Corner vazhiyaaga', nativeScript: 'லஸ் கார்னர் வழியாக', note: 'Major junction stop' },
+      { english: 'Board from the rear door', romanized: 'Pinpuram eravum', nativeScript: 'பின்புறம் ஏறவும்', note: 'Standard MTC boarding rule' },
+    ],
+    suggestedCityNote: {
+      title: 'MTC bus boarding & stop callout',
+      content: 'Board Chennai MTC buses from the rear door ("Pinpuram eravum") and tell the conductor your destination plus "onnu" (one).',
+      category: 'transit',
+    },
+  },
+  'mr-IN': {
+    documentType: 'menu',
+    headlineEnglish: 'Street snack counter: Vada Pav ₹20, Cutting Chai ₹15, Kanda Poha ₹30 — fresh batch every 10 minutes.',
+    navigationTip: 'Ask for "Ek vada pav, tikhat kam" if you want mild chilli chutney, and pay right at the stall.',
+    rawExtractedText: 'वडा पाव ₹20\nकटिंग चहा ₹15\nकांदा पोहे ₹30\nगरमागरम तयार आहे',
+    items: [
+      { english: 'Vada Pav (₹20)', romanized: 'Vada Pav', nativeScript: 'वडा पाव', note: 'Spiced potato fritter in soft bun' },
+      { english: 'Cutting Chai (₹15)', romanized: 'Cutting Chaha', nativeScript: 'कटिंग चहा', note: 'Half-glass strong spiced tea' },
+      { english: 'Onion Poha (₹30)', romanized: 'Kanda Pohe', nativeScript: 'कांदा पोहे', note: 'Light morning flattened-rice snack' },
+    ],
+    suggestedCityNote: {
+      title: 'Mumbai street stall snack prices',
+      content: 'Classic quick bites near railway stations: Vada Pav (~₹20), Cutting Chaha (~₹15), and Kanda Pohe (~₹30).',
+      category: 'food',
+    },
+  },
+  'te-IN': {
+    documentType: 'menu',
+    headlineEnglish: 'Irani Cafe Board: Irani Chai ₹25, Osmania Biscuit ₹10, Bun Maska ₹35.',
+    navigationTip: 'Order directly from the marble-top table or cash counter; say "Chai oka cup ivvandi" politely.',
+    rawExtractedText: 'ఇరానీ చాయ్ ₹25\nఉస్మానియా బిస్కెట్ ₹10\nబన్ మస్కా ₹35',
+    items: [
+      { english: 'Irani Chai (₹25)', romanized: 'Irani Chai', nativeScript: 'ఇరానీ చాయ్', note: 'Rich slow-reduced milk tea' },
+      { english: 'Osmania Biscuit (₹10)', romanized: 'Osmania Bisket', nativeScript: 'ఉస్మానియా బిస్కెట్', note: 'Sweet-salty tea biscuit' },
+      { english: 'Bun Maska (₹35)', romanized: 'Bun Maska', nativeScript: 'బన్ మస్కా', note: 'Soft buttered sweet bun' },
+    ],
+    suggestedCityNote: {
+      title: 'Hyderabad Irani cafe pairing',
+      content: 'Pair Irani Chai with crisp Osmania biscuits at heritage cafes around Charminar and Abids.',
+      category: 'food',
+    },
+  },
+  'hi-IN': {
+    documentType: 'transit',
+    headlineEnglish: 'Metro & Auto Stand Notice: Exit Gate 2 for Chandni Chowk Market; prepaid auto booth on the left.',
+    navigationTip: 'Use the prepaid booth ("Prepaid auto") near Gate 2 so the fare is fixed before boarding.',
+    rawExtractedText: 'गेट 2 · चाँदनी चौक बाज़ार\nप्रीपेड ऑटो बूथ बाईं ओर\nकृपया कतार में चलें',
+    items: [
+      { english: 'Gate 2: Chandni Chowk Market', romanized: 'Gate do · Chandni Chowk Bazaar', nativeScript: 'गेट 2 · चाँदनी चौक बाज़ार', note: 'Closest market exit' },
+      { english: 'Prepaid auto booth on the left', romanized: 'Prepaid auto booth baayin or', nativeScript: 'प्रीपेड ऑटो बूथ बाईं ओर', note: 'Fixed-fare receipt counter' },
+      { english: 'Please walk in queue', romanized: 'Kripya kataar mein chalein', nativeScript: 'कृपया कतार में चलें', note: 'Station exit guidance' },
+    ],
+    suggestedCityNote: {
+      title: 'Chandni Chowk Metro Gate 2 exit',
+      content: 'Exit via Gate 2 for Chandni Chowk Bazaar and look left for the fixed-fare prepaid auto booth.',
+      category: 'transit',
+    },
+  },
+  'bn-IN': {
+    documentType: 'signboard',
+    headlineEnglish: 'College Street Book Alley & Tea Stall: Fresh clay-cup tea ₹15, Books Lane straight ahead.',
+    navigationTip: 'Say "Dada, ek cup bhaar-er cha din" for hot tea served in a traditional earthen clay cup.',
+    rawExtractedText: 'কলেজ স্ট্রিট বইপাড়া\nভাঁড়ের চা ₹15\nসোজা এগিয়ে যান',
+    items: [
+      { english: 'College Street Book Quarter', romanized: 'College Street Boipara', nativeScript: 'কলেজ স্ট্রিট বইপাড়া', note: 'Famous street book stalls' },
+      { english: 'Clay-cup tea (₹15)', romanized: 'Bhaar-er cha', nativeScript: 'ভাঁড়ের চা', note: 'Traditional Kolkata earthen cup' },
+      { english: 'Go straight ahead', romanized: 'Soja egiye jaan', nativeScript: 'সোজা এগিয়ে যান', note: 'Walking direction' },
+    ],
+    suggestedCityNote: {
+      title: 'Boipara & Bhaar-er Cha on College Street',
+      content: 'Look for "Boipara" signs around College Street and ask for "Bhaar-er cha" to get tea in a traditional clay cup.',
+      category: 'place',
+    },
+  },
+  'ml-IN': {
+    documentType: 'transit',
+    headlineEnglish: 'Water Metro / Ferry Jetty Board: Fort Kochi Boat every 20 minutes — Ticket Counter ₹6.',
+    navigationTip: 'Buy the paper ticket at the jetty window before lining up; say "Fort Kochi oru ticket".',
+    rawExtractedText: 'ഫോർട്ട് കൊച്ചി ബോട്ട് ജെട്ടി\nടിക്കറ്റ് നിരക്ക് ₹6\nഓരോ 20 മിനിറ്റിലും ബോട്ട്',
+    items: [
+      { english: 'Fort Kochi Boat Jetty', romanized: 'Fort Kochi Boat Jetty', nativeScript: 'ഫോർട്ട് കൊച്ചി ബോട്ട് ജെട്ടി', note: 'Public ferry pier' },
+      { english: 'Ticket fare ₹6', romanized: 'Tikkat nirakku aaru roopa', nativeScript: 'ടിക്കറ്റ് നിരക്ക് ₹6', note: 'Keep coins or small notes' },
+      { english: 'Boat every 20 minutes', romanized: 'Oro irupathu minittilum boat', nativeScript: 'ഓരോ 20 മിനിറ്റിലും ബോട്ട്', note: 'Frequent crossings' },
+    ],
+    suggestedCityNote: {
+      title: 'Kochi public ferry jetty timing',
+      content: 'Fort Kochi ferries run roughly every 20 minutes for a nominal ticket bought right at the jetty counter.',
+      category: 'transit',
+    },
+  },
+  'gu-IN': {
+    documentType: 'menu',
+    headlineEnglish: 'Farsan Shop Rate Board: Nylon Khaman ₹60 (250g), Fafda-Jalebi ₹90, Masala Chaas ₹20.',
+    navigationTip: 'Order farsan by weight ("So gram" = 100g, "Adhi so gram" = 250g) and ask for fresh green chutney.',
+    rawExtractedText: 'નાયલોન ખમણ ₹60 (250 ગ્રામ)\nફાફડા જલેબી ₹90\nમસાલા છાશ ₹20',
+    items: [
+      { english: 'Nylon Khaman — 250g (₹60)', romanized: 'Nylon Khaman', nativeScript: 'નાયલોન ખમણ', note: 'Soft steamed gram-flour snack' },
+      { english: 'Fafda & Jalebi (₹90)', romanized: 'Fafda Jalebi', nativeScript: 'ફાફડા જલેબી', note: 'Classic sweet-and-savoury breakfast' },
+      { english: 'Spiced Buttermilk (₹20)', romanized: 'Masaala Chhaash', nativeScript: 'મસાલા છાશ', note: 'Cooling accompaniment' },
+    ],
+    suggestedCityNote: {
+      title: 'Ordering Ahmedabad farsan by weight',
+      content: 'Farsan rate boards quote per 250g or 500g; ask for "So gram" (100g) if you want a quick tasting portion.',
+      category: 'food',
+    },
+  },
+  'pa-IN': {
+    documentType: 'signboard',
+    headlineEnglish: 'Heritage Street & Dhaba Board: Darbar Sahib 300m ahead; Amritsari Kulcha ₹80, Sweet Lassi ₹50.',
+    navigationTip: 'Headphones/shoes go at the free Joda Ghar counter before entering Darbar Sahib; cover your head with a scarf.',
+    rawExtractedText: 'ਦਰਬਾਰ ਸਾਹਿਬ 300 ਮੀਟਰ ਅੱਗੇ\nਅੰਮ੍ਰਿਤਸਰੀ ਕੁਲਚਾ ₹80\nਮਿੱਠੀ ਲੱਸੀ ₹50',
+    items: [
+      { english: 'Darbar Sahib 300m ahead', romanized: 'Darbar Sahib tin sau meter agge', nativeScript: 'ਦਰਬਾਰ ਸਾਹਿਬ 300 ਮੀਟਰ ਅੱਗੇ', note: 'Pedestrian Heritage Street' },
+      { english: 'Amritsari Kulcha (₹80)', romanized: 'Amritsari Kulcha', nativeScript: 'ਅੰਮ੍ਰਿਤਸਰੀ ਕੁਲਚਾ', note: 'Served with spiced chole & chutney' },
+      { english: 'Sweet Lassi (₹50)', romanized: 'Mitthi Lassi', nativeScript: 'ਮਿੱਠੀ ਲੱਸੀ', note: 'Thick clay-cup buttermilk' },
+    ],
+    suggestedCityNote: {
+      title: 'Darbar Sahib Heritage Street walk',
+      content: 'Follow signs for "Darbar Sahib" down pedestrian Heritage Street; keep a head-covering scarf handy for entry.',
+      category: 'place',
+    },
+  },
+  'od-IN': {
+    documentType: 'signboard',
+    headlineEnglish: 'Old Town Sign & Cart Board: Lingaraj Temple East Gate ahead; Dahibara Aloodum ₹40 per plate.',
+    navigationTip: 'Leave footwear at the East Gate stand before temple entry and ask the cart vendor for "tike kam raga" (less spicy).',
+    rawExtractedText: 'ଲିଙ୍ଗରାଜ ମନ୍ଦିର ପୂର୍ବ ଦ୍ୱାର\nଦହିବରା ଆଳୁଦମ ₹40\nଏକାମ୍ର କ୍ଷେତ୍ର',
+    items: [
+      { english: 'Lingaraj Temple East Gate', romanized: 'Lingaraj Mandira Purba Dwaara', nativeScript: 'ଲିଙ୍ଗରାଜ ମନ୍ଦିର ପୂର୍ବ ଦ୍ୱାର', note: 'Main visitor entrance' },
+      { english: 'Dahibara Aloodum (₹40)', romanized: 'Dahibara Aloodum', nativeScript: 'ଦହିବରା ଆଳୁଦମ', note: 'Signature Bhubaneswar street breakfast' },
+      { english: 'Ekamra Heritage Zone', romanized: 'Ekamra Kshetra', nativeScript: 'ଏକାମ୍ର କ୍ଷେତ୍ର', note: 'Old Town temple quarter' },
+    ],
+    suggestedCityNote: {
+      title: 'Lingaraj Temple East Gate & Ekamra Kshetra',
+      content: 'Look for "Purba Dwaara" (East Gate) signage in Old Town (Ekamra Kshetra), with morning dahibara carts right outside.',
+      category: 'place',
+    },
+  },
+};
+
+export function mockScanDocument(input: {
+  city: string;
+  languageName: string;
+  languageCode: LanguageCode;
+  sessionId?: string;
+}): SignScanResponse {
+  const tpl = MOCK_SIGN_SCANS[input.languageCode] ?? MOCK_SIGN_SCANS['kn-IN'];
+  const jobId = makeMockRequestId('docai');
+  return {
+    documentType: tpl.documentType,
+    headlineEnglish: tpl.headlineEnglish,
+    navigationTip: tpl.navigationTip,
+    rawExtractedText: tpl.rawExtractedText,
+    items: tpl.items,
+    suggestedCityNote: tpl.suggestedCityNote,
+    pageCount: 1,
+    blockCount: tpl.items.length,
+    jobId,
+    requestId: jobId,
+    latencyMs: 65,
+    cached: false,
+    mocked: true,
+    warnings: null,
+    guardrailStatus: getGuardrailStatus(input.sessionId),
   };
 }

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { PrepPackResponse } from '@/types';
+import type { PrepPackResponse, SignScanResponse } from '@/types';
 
 export interface CacheEntry<T> {
   value: T;
@@ -14,6 +14,7 @@ export interface CacheStats {
     tts: number;
     translation: number;
     prepPack: number;
+    documentScan: number;
   };
 }
 
@@ -31,11 +32,17 @@ export interface CachedTranslationPayload {
   requestId: string;
 }
 
+export type CachedDocumentScanPayload = Omit<
+  SignScanResponse,
+  'cached' | 'mocked' | 'latencyMs' | 'guardrailStatus' | 'recordedCalls'
+>;
+
 const globalForCache = globalThis as unknown as {
   __setuSarvamCacheStats?: { hits: number; misses: number };
   __setuSarvamTtsCache?: SarvamCache<CachedTtsPayload>;
   __setuSarvamTranslationCache?: SarvamCache<CachedTranslationPayload>;
   __setuSarvamPrepPackCache?: SarvamCache<Omit<PrepPackResponse, 'cached' | 'mocked' | 'latencyMs' | 'guardrailStatus'>>;
+  __setuSarvamDocumentScanCache?: SarvamCache<CachedDocumentScanPayload>;
 };
 
 function getStatsStore(): { hits: number; misses: number } {
@@ -162,6 +169,13 @@ export const prepPackCache: SarvamCache<
     ttlMs: ONE_HOUR_MS * 12,
   }));
 
+export const documentScanCache: SarvamCache<CachedDocumentScanPayload> =
+  globalForCache.__setuSarvamDocumentScanCache ??
+  (globalForCache.__setuSarvamDocumentScanCache = new SarvamCache<CachedDocumentScanPayload>({
+    maxEntries: 60,
+    ttlMs: TWENTY_FOUR_HOURS_MS,
+  }));
+
 export function getCacheStats(): CacheStats {
   const { hits, misses } = getStatsStore();
   const total = hits + misses;
@@ -175,6 +189,7 @@ export function getCacheStats(): CacheStats {
       tts: ttsCache.size,
       translation: translationCache.size,
       prepPack: prepPackCache.size,
+      documentScan: documentScanCache.size,
     },
   };
 }
@@ -183,6 +198,7 @@ export function resetCaches(): void {
   ttsCache.clear();
   translationCache.clear();
   prepPackCache.clear();
+  documentScanCache.clear();
   const stats = getStatsStore();
   stats.hits = 0;
   stats.misses = 0;

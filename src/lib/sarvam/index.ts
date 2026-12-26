@@ -7,6 +7,7 @@ export {
 } from './env';
 
 export {
+  documentScanCache,
   getCacheStats,
   hashCacheKey,
   prepPackCache,
@@ -14,6 +15,7 @@ export {
   SarvamCache,
   translationCache,
   ttsCache,
+  type CachedDocumentScanPayload,
   type CachedTranslationPayload,
   type CachedTtsPayload,
   type CacheEntry,
@@ -28,12 +30,14 @@ export {
   getGuardrailStatus,
   GuardrailError,
   MAX_CONVERSATION_TURNS,
+  MAX_DOCUMENT_BYTES,
   MAX_EXPRESSIVE_TTS_CHARS,
   MAX_LIVE_CHAT_TOKENS,
   MAX_LIVE_TTS_CHARS,
   MAX_PREP_CHAT_TOKENS,
   MAX_STT_AUDIO_BYTES,
   resetGuardrails,
+  validateDocumentSize,
   validateSttAudioSize,
   type GuardrailErrorCode,
 } from './guardrails';
@@ -52,6 +56,7 @@ export {
   buildBridgePrompts,
   buildPracticeCoachPrompts,
   buildPrepPackPrompts,
+  buildSignDigestPrompts,
   buildSimulateStrangerPrompts,
   containsIndicScript,
   isEchoingUserMessage,
@@ -59,6 +64,7 @@ export {
   parseStructuredJson,
   sanitizeCityNoteCategory,
   sanitizePrepCategory,
+  sanitizeSignDocumentType,
 } from './prompts';
 
 export { generateMockWavBase64 } from './mock';
@@ -69,7 +75,9 @@ export {
   runBridgeTurn,
   runSimulatedStranger,
   SarvamGatewayError,
+  scanStreetDocument,
   synthesizeSpeech,
   transcribeSpeech,
+  type ScanStreetDocumentInput,
   type TranscribeSpeechInput,
 } from './client';

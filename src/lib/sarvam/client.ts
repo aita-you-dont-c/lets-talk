@@ -12,6 +12,8 @@ import type {
   PracticeVerdict,
   PrepPackRequest,
   PrepPackResponse,
+  SignScanItem,
+  SignScanResponse,
   SimulateStrangerRequest,
   SimulateStrangerResponse,
   SttResponse,
@@ -19,6 +21,7 @@ import type {
   TtsResponse,
 } from '@/types';
 import {
+  documentScanCache,
   hashCacheKey,
   prepPackCache,
   translationCache,
@@ -36,12 +39,14 @@ import {
   clampTtsText,
   getGuardrailStatus,
   GuardrailError,
+  validateDocumentSize,
   validateSttAudioSize,
 } from './guardrails';
 import {
   mockBridgeTurn,
   mockPracticeEval,
   mockPrepPack,
+  mockScanDocument,
   mockSimulateStranger,
   mockStt,
   mockTts,
@@ -50,6 +55,7 @@ import {
   buildBridgePrompts,
   buildPracticeCoachPrompts,
   buildPrepPackPrompts,
+  buildSignDigestPrompts,
   buildSimulateStrangerPrompts,
   containsIndicScript,
   isEchoingUserMessage,
@@ -57,9 +63,11 @@ import {
   parseStructuredJson,
   sanitizeCityNoteCategory,
   sanitizePrepCategory,
+  sanitizeSignDocumentType,
   type BridgePromptPayload,
   type PracticeCoachPromptPayload,
   type PrepPackPromptPayload,
+  type SignDigestPromptPayload,
   type SimulatePromptPayload,
 } from './prompts';
 import { recordApiCall } from './telemetry';
@@ -1537,5 +1545,382 @@ export async function evaluatePractice(
     };
   } catch (err) {
     toSafeGatewayError(err, 'Failed to evaluate spoken practice');
+  }
+}
+
+export interface ScanStreetDocumentInput {
+  fileBuffer: Buffer;
+  mimeType: string;
+  filename?: string;
+  city: string;
+  languageName: string;
+  languageCode: LanguageCode;
+  sessionId?: string;
+}
+
+function stripHtmlTags(raw: string): string {
+  return raw
+    .replace(/<\/tr>/gi, '\n')
+    .replace(/<\/t[dh]>/gi, ' · ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+}
+
+function mapLanguageForDocAi(languageCode: LanguageCode): string {
+  if (languageCode === 'od-IN') return 'or-IN';
+  return languageCode;
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function scanStreetDocument(
+  input: ScanStreetDocumentInput
+): Promise<SignScanResponse> {
+  const sessionId = input.sessionId ?? 'anonymous-local';
+  validateDocumentSize(input.fileBuffer.byteLength);
+
+  const fileSha = crypto.createHash('sha256').update(input.fileBuffer).digest('hex');
+  const cacheKey = hashCacheKey('docai-scan', fileSha, input.languageCode, input.city);
+
+  const cached = documentScanCache.get(cacheKey);
+  if (cached) {
+    const rec = recordApiCall({
+      product: 'document_ai',
+      operation: 'docAi.parse',
+      model: 'sarvam-vision-v1',
+      cached: true,
+      mocked: false,
+      latencyMs: 2,
+      requestId: cached.requestId,
+      warnings: cached.warnings,
+    });
+    return {
+      ...cached,
+      cached: true,
+      mocked: false,
+      latencyMs: 2,
+      guardrailStatus: getGuardrailStatus(sessionId),
+      recordedCalls: [rec],
+    };
+  }
+
+  if (isMockMode()) {
+    const mocked = mockScanDocument({
+      city: input.city,
+      languageName: input.languageName,
+      languageCode: input.languageCode,
+      sessionId,
+    });
+    const rec = recordApiCall({
+      product: 'document_ai',
+      operation: 'docAi.parse',
+      model: 'sarvam-vision-v1 (mock)',
+      cached: false,
+      mocked: true,
+      latencyMs: mocked.latencyMs,
+      requestId: mocked.requestId,
+      warnings: null,
+    });
+    return {
+      ...mocked,
+      recordedCalls: [rec],
+    };
+  }
+
+  try {
+    const config = getSarvamConfig();
+    const client = createSdkClient();
+    const recordedCalls: ApiCallRecord[] = [];
+    checkAndConsumeQuota(sessionId);
+
+    const cleanMime = (input.mimeType || 'image/png').split(';')[0].trim().toLowerCase();
+    const ext =
+      cleanMime === 'application/pdf'
+        ? 'pdf'
+        : cleanMime === 'image/jpeg'
+          ? 'jpg'
+          : cleanMime === 'image/tiff'
+            ? 'tiff'
+            : 'png';
+    const filename = input.filename?.trim() || `street-sign.${ext}`;
+
+    const start = Date.now();
+    const submitParse = async (lang: string) =>
+      client.docAi
+        .parse({
+          file: [
+            {
+              data: input.fileBuffer,
+              filename,
+              contentType: cleanMime,
+              contentLength: input.fileBuffer.byteLength,
+            },
+          ],
+          language: lang,
+          output_format: 'json',
+          content_type: 'mixed',
+          auto_orient: true,
+        })
+        .withRawResponse();
+
+    let parseRes;
+    try {
+      parseRes = await submitParse(mapLanguageForDocAi(input.languageCode));
+    } catch (firstErr) {
+      if (firstErr instanceof SarvamAIError && firstErr.statusCode === 400) {
+        parseRes = await submitParse('indic');
+      } else {
+        throw firstErr;
+      }
+    }
+
+    const jobId = parseRes.data.job_id;
+    let status = parseRes.data.status;
+    let pageCount = 1;
+    const pollDeadline = Date.now() + 28_000;
+
+    while (
+      status !== 'completed' &&
+      status !== 'partially_completed' &&
+      status !== 'failed' &&
+      status !== 'rejected' &&
+      Date.now() < pollDeadline
+    ) {
+      await sleepMs(650);
+      const st = await client.docAi.getStatus(jobId);
+      status = st.status;
+      if (typeof st.usage?.pages_total === 'number' && st.usage.pages_total > 0) {
+        pageCount = st.usage.pages_total;
+      }
+    }
+
+    if (status === 'failed' || status === 'rejected') {
+      throw new SarvamGatewayError(
+        `Document AI could not read this photo (job status: ${status}). Try a clearer photo with good lighting.`,
+        422,
+        jobId
+      );
+    }
+
+    if (status !== 'completed' && status !== 'partially_completed') {
+      throw new SarvamGatewayError(
+        'Document AI is taking longer than expected. Please try a smaller or clearer photo.',
+        504,
+        jobId
+      );
+    }
+
+    const resultsRaw = await client.docAi.getResults(jobId).withRawResponse();
+    const docAiLatencyMs = Date.now() - start;
+    const docMeta = extractResponseMeta(resultsRaw.rawResponse.headers, jobId);
+
+    const parsedResults = resultsRaw.data as SarvamAI.DocAiParseResults;
+    const blocks: Array<{ text: string; readingOrder: number; pageNum: number }> = [];
+    const docWarnings: string[] = [];
+
+    for (const doc of parsedResults.documents ?? []) {
+      if (typeof doc.page_count === 'number' && doc.page_count > 0) {
+        pageCount = Math.max(pageCount, doc.page_count);
+      }
+      if (Array.isArray(doc.warnings) && doc.warnings.length > 0) {
+        docWarnings.push(JSON.stringify(doc.warnings));
+      }
+      for (const page of doc.pages ?? []) {
+        const pNum = page.page_num ?? 1;
+        for (const block of page.blocks ?? []) {
+          const cleaned = stripHtmlTags(block.text ?? '');
+          if (cleaned) {
+            blocks.push({
+              text: cleaned,
+              readingOrder: block.reading_order ?? 999,
+              pageNum: pNum,
+            });
+          }
+        }
+      }
+    }
+
+    blocks.sort((a, b) => a.pageNum - b.pageNum || a.readingOrder - b.readingOrder);
+    const rawExtractedText = blocks.map((b) => b.text).join('\n').trim();
+    const combinedWarnings =
+      docWarnings.length > 0
+        ? [docMeta.warnings, ...docWarnings].filter(Boolean).join('; ')
+        : docMeta.warnings;
+
+    recordedCalls.push(
+      recordApiCall({
+        product: 'document_ai',
+        operation: 'docAi.parse',
+        model: 'sarvam-vision-v1',
+        cached: false,
+        mocked: false,
+        latencyMs: docAiLatencyMs,
+        requestId: docMeta.requestId,
+        warnings: combinedWarnings,
+      })
+    );
+
+    if (!rawExtractedText) {
+      throw new SarvamGatewayError(
+        'No readable text was detected in this photo. Try moving closer to the signboard or menu.',
+        422,
+        jobId
+      );
+    }
+
+    let documentType: SignScanResponse['documentType'] = 'signboard';
+    let headlineEnglish = `Scanned local ${input.languageName} sign in ${input.city}.`;
+    let navigationTip =
+      'Tap Listen on any item below to hear how to say it aloud to a local vendor or driver.';
+    let items: SignScanItem[] = [];
+    let suggestedCityNote: ExtractedCityNotePayload | undefined;
+
+    // Structure & translate the parsed street text for spoken navigation (Sarvam 105B)
+    try {
+      checkAndConsumeQuota(sessionId);
+      const llmStart = Date.now();
+      const { system, user } = buildSignDigestPrompts({
+        city: input.city,
+        languageName: input.languageName,
+        languageCode: input.languageCode,
+        extractedText: rawExtractedText,
+      });
+
+      const llmRes = await client.chat
+        .completionsV2({
+          model: config.chatModel as SarvamAI.V2ModelIds,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          max_tokens: clampChatTokens(500, 'prep'),
+          temperature: 0.25,
+          response_format: { type: 'json_object' },
+        })
+        .withRawResponse();
+
+      const llmMeta = extractResponseMeta(llmRes.rawResponse.headers, llmRes.data.id);
+      recordedCalls.push(
+        recordApiCall({
+          product: 'sarvam_105b',
+          operation: 'docAi.digest',
+          model: config.chatModel,
+          cached: false,
+          mocked: false,
+          latencyMs: Date.now() - llmStart,
+          requestId: llmMeta.requestId,
+          warnings: llmMeta.warnings,
+        })
+      );
+
+      const rawContent = llmRes.data.choices?.[0]?.message?.content ?? '';
+      const { data: digest } = parseStructuredJson<SignDigestPromptPayload>(rawContent, {});
+
+      documentType = sanitizeSignDocumentType(digest.documentType);
+      if (typeof digest.headlineEnglish === 'string' && digest.headlineEnglish.trim()) {
+        headlineEnglish = digest.headlineEnglish.trim();
+      }
+      if (typeof digest.navigationTip === 'string' && digest.navigationTip.trim()) {
+        navigationTip = digest.navigationTip.trim();
+      }
+
+      if (Array.isArray(digest.items)) {
+        items = digest.items
+          .filter(
+            (it) =>
+              it &&
+              typeof it.english === 'string' &&
+              it.english.trim().length > 0 &&
+              typeof it.nativeScript === 'string' &&
+              it.nativeScript.trim().length > 0
+          )
+          .slice(0, 6)
+          .map((it) => ({
+            english: it.english!.trim(),
+            romanized:
+              typeof it.romanized === 'string' && it.romanized.trim()
+                ? it.romanized.trim()
+                : it.english!.trim(),
+            nativeScript: it.nativeScript!.trim(),
+            note: typeof it.note === 'string' && it.note.trim() ? it.note.trim() : undefined,
+          }));
+      }
+
+      if (
+        digest.suggestedCityNote &&
+        typeof digest.suggestedCityNote.title === 'string' &&
+        digest.suggestedCityNote.title.trim() &&
+        typeof digest.suggestedCityNote.content === 'string' &&
+        digest.suggestedCityNote.content.trim()
+      ) {
+        suggestedCityNote = {
+          title: digest.suggestedCityNote.title.trim(),
+          content: digest.suggestedCityNote.content.trim(),
+          category: sanitizeCityNoteCategory(digest.suggestedCityNote.category),
+        };
+      }
+    } catch {
+      // Fall back to Mayura translation so the user still gets immediate navigation help
+      try {
+        const translated = await translateWithMayura(
+          client,
+          rawExtractedText.slice(0, 450),
+          input.languageCode,
+          'en-IN',
+          sessionId,
+          recordedCalls
+        );
+        if (translated?.translatedText) {
+          headlineEnglish = translated.translatedText;
+        }
+      } catch {
+        // Keep raw extracted text visible
+      }
+    }
+
+    if (items.length === 0) {
+      const lines = rawExtractedText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .slice(0, 5);
+      items = lines.map((line) => ({
+        english: headlineEnglish,
+        romanized: line,
+        nativeScript: line,
+      }));
+    }
+
+    const totalLatencyMs = Date.now() - start;
+    const payloadToCache = {
+      documentType,
+      headlineEnglish,
+      navigationTip,
+      rawExtractedText,
+      items,
+      suggestedCityNote,
+      pageCount,
+      blockCount: blocks.length,
+      jobId,
+      requestId: docMeta.requestId,
+      warnings: combinedWarnings,
+    };
+
+    documentScanCache.set(cacheKey, payloadToCache);
+
+    return {
+      ...payloadToCache,
+      latencyMs: totalLatencyMs,
+      cached: false,
+      mocked: false,
+      guardrailStatus: getGuardrailStatus(sessionId),
+      recordedCalls,
+    };
+  } catch (err) {
+    toSafeGatewayError(err, 'Failed to scan street signboard or menu');
   }
 }

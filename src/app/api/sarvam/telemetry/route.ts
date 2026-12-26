@@ -14,6 +14,7 @@ const VALID_FUNNEL_EVENTS: ReadonlySet<FunnelEventName> = new Set([
   'bridge_turn_completed',
   'diary_item_auto_captured',
   'leisure_practice_completed',
+  'sign_scanned',
   'feedback_submitted',
 ]);
 

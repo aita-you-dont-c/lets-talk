@@ -30,6 +30,7 @@ export const MAX_CONVERSATION_TURNS = 8;
 export const MAX_LIVE_TTS_CHARS = 350;
 export const MAX_EXPRESSIVE_TTS_CHARS = 500;
 export const MAX_STT_AUDIO_BYTES = 2 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
 interface GuardrailState {
   dayKey: string;
@@ -130,6 +131,23 @@ export function validateSttAudioSize(bytes: number): void {
     throw new GuardrailError(
       'PAYLOAD_TOO_LARGE',
       `Audio clip (${Math.ceil(bytes / 1024)} KB) exceeds the 2 MB safety limit (max ~20s).`,
+      413
+    );
+  }
+}
+
+export function validateDocumentSize(bytes: number): void {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    throw new GuardrailError(
+      'PAYLOAD_TOO_LARGE',
+      'Uploaded image or document is empty. Please capture or choose a valid photo or PDF.',
+      413
+    );
+  }
+  if (bytes > MAX_DOCUMENT_BYTES) {
+    throw new GuardrailError(
+      'PAYLOAD_TOO_LARGE',
+      `Document (${(bytes / (1024 * 1024)).toFixed(1)} MB) exceeds the 4 MB street-scan safety limit.`,
       413
     );
   }

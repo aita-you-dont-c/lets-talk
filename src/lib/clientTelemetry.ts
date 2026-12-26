@@ -16,6 +16,7 @@ const ALL_PRODUCTS: SarvamProduct[] = [
   'bulbul_tts',
   'mayura_translate',
   'sarvam_prism',
+  'document_ai',
 ];
 
 export interface ClientObservedCall {
@@ -67,6 +68,7 @@ export function createEmptyClientTelemetryState(): ClientTelemetryState {
       bulbul_tts: 0,
       mayura_translate: 0,
       sarvam_prism: 0,
+      document_ai: 0,
     },
     recentCalls: [],
     latenciesMs: [],
@@ -379,6 +381,7 @@ export function mergeTelemetrySnapshot(
     bulbul_tts: 0,
     mayura_translate: 0,
     sarvam_prism: 0,
+    document_ai: 0,
   };
   for (const product of ALL_PRODUCTS) {
     productCounts[product] = Math.max(
@@ -451,6 +454,7 @@ export function mergeTelemetrySnapshot(
       bridge_turn_completed: 0,
       diary_item_auto_captured: 0,
       leisure_practice_completed: 0,
+      sign_scanned: 0,
       feedback_submitted: 0,
     },
     p50LatencyMs,

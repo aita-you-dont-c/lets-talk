@@ -38,8 +38,8 @@ const SCRIPT_CLASS_MAP: Record<LanguageCode, string> = {
   'bn-IN': 'indic-bn',
   'ml-IN': 'indic-ml',
   'gu-IN': 'indic-gu',
-  'pa-IN': 'font-indic',
-  'od-IN': 'font-indic',
+  'pa-IN': 'indic-pa',
+  'od-IN': 'indic-od',
 };
 
 const SCRIPT_BADGE_MAP: Record<LanguageCode, string> = {
@@ -107,6 +107,16 @@ export function getCrossCityHonorificCue(diary: Diary): string | null {
       return 'Cross-city cue: Add gentle "na" or "aaho/kaka" for everyday Mumbai street politeness.';
     case 'hi-IN':
       return 'Cross-city cue: Use "aap" and "ji" with shopkeepers and drivers for polite warmth.';
+    case 'bn-IN':
+      return 'Cross-city cue: Use "Dada" / "Didi" and "apni" (formal you) for warm Kolkata street rapport.';
+    case 'ml-IN':
+      return 'Cross-city cue: Use "Chetta" (brother) or "Chechi" (sister) with a gentle smile in Kerala.';
+    case 'gu-IN':
+      return 'Cross-city cue: Add "-bhai" / "-ben" and polite "-jo" endings (aapjo, karjo) in Gujarat.';
+    case 'pa-IN':
+      return 'Cross-city cue: Add "ji" and address locals warmly as "Paaji" or "Bhenji" in Punjab.';
+    case 'od-IN':
+      return 'Cross-city cue: Use "Bhai" / "Apa", "tike" (a little), and respectful "-ntu" verb endings in Odisha.';
     default:
       return null;
   }
@@ -217,6 +227,162 @@ export const UNIVERSAL_RESCUES_BY_LANG: Partial<Record<LanguageCode, RescuePhras
       culturalTip: 'Courteous price question.',
     },
   ],
+  'hi-IN': [
+    {
+      id: 'rescue-hi-wait',
+      label: 'One moment',
+      english: 'One moment, please',
+      nativeScript: 'एक मिनट रुकिए जी',
+      romanized: 'Ek minat rukiye ji',
+      culturalTip: 'Polite "-iye" + "ji" pause cue.',
+    },
+    {
+      id: 'rescue-hi-slow',
+      label: 'Slower please',
+      english: 'Please speak a little slowly',
+      nativeScript: 'थोड़ा धीरे बोलिए ना',
+      romanized: 'Thoda dheere boliye na',
+      culturalTip: 'Soft, friendly way to slow a conversation.',
+    },
+    {
+      id: 'rescue-hi-price',
+      label: 'How much?',
+      english: 'How much is this?',
+      nativeScript: 'यह कितने का है?',
+      romanized: 'Yeh kitne ka hai?',
+      culturalTip: 'Everyday bazaar and auto fare check.',
+    },
+  ],
+  'bn-IN': [
+    {
+      id: 'rescue-bn-wait',
+      label: 'One moment',
+      english: 'One moment, please',
+      nativeScript: 'এক মিনিট দাঁড়ান দাদা',
+      romanized: 'Ek minit daaran dada',
+      culturalTip: 'Warm Kolkata cue using "dada".',
+    },
+    {
+      id: 'rescue-bn-slow',
+      label: 'Slower please',
+      english: 'Please speak a little slowly',
+      nativeScript: 'একটু আস্তে বলুন না',
+      romanized: 'Ektu aaste bolun na',
+      culturalTip: 'Polite "bolun na" softens the request.',
+    },
+    {
+      id: 'rescue-bn-price',
+      label: 'How much?',
+      english: 'How much is this?',
+      nativeScript: 'এটার দাম কত?',
+      romanized: 'Etaar daam koto?',
+      culturalTip: 'Natural shop and taxi fare check.',
+    },
+  ],
+  'ml-IN': [
+    {
+      id: 'rescue-ml-wait',
+      label: 'One moment',
+      english: 'One moment, please',
+      nativeScript: 'ഒരു നിമിഷം നിൽക്കാമോ?',
+      romanized: 'Oru nimisham nilkkaamo?',
+      culturalTip: 'Gentle polite question form "-aamo?".',
+    },
+    {
+      id: 'rescue-ml-slow',
+      label: 'Slower please',
+      english: 'Please speak a little slowly',
+      nativeScript: 'കുറച്ച് പതുക്കെ പറയാമോ?',
+      romanized: 'Kurachu pathukke parayaamo?',
+      culturalTip: 'Courteous way to ask someone to slow down.',
+    },
+    {
+      id: 'rescue-ml-price',
+      label: 'How much?',
+      english: 'How much is this?',
+      nativeScript: 'ഇതിന് എത്ര രൂപയാണ്?',
+      romanized: 'Ithinu ethra roopayaanu?',
+      culturalTip: 'Clear price check at tea shops and autos.',
+    },
+  ],
+  'gu-IN': [
+    {
+      id: 'rescue-gu-wait',
+      label: 'One moment',
+      english: 'One moment, please',
+      nativeScript: 'એક મિનિટ ઊભા રહેજો',
+      romanized: 'Ek minit ubhaa rahejo',
+      culturalTip: 'Polite "-jo" ending sounds warmly respectful.',
+    },
+    {
+      id: 'rescue-gu-slow',
+      label: 'Slower please',
+      english: 'Please speak a little slowly',
+      nativeScript: 'થોડું ધીમે બોલજો',
+      romanized: 'Thodu dheeme boljo',
+      culturalTip: 'Friendly pace cue in bustling markets.',
+    },
+    {
+      id: 'rescue-gu-price',
+      label: 'How much?',
+      english: 'How much is this?',
+      nativeScript: 'આના કેટલા રૂપિયા?',
+      romanized: 'Aana ketla rupiya?',
+      culturalTip: 'Direct price check for farsan and autos.',
+    },
+  ],
+  'pa-IN': [
+    {
+      id: 'rescue-pa-wait',
+      label: 'One moment',
+      english: 'One moment, please',
+      nativeScript: 'ਇੱਕ ਮਿੰਟ ਰੁਕੋ ਜੀ',
+      romanized: 'Ikk mint ruko ji',
+      culturalTip: 'Warm pause cue with respectful "ji".',
+    },
+    {
+      id: 'rescue-pa-slow',
+      label: 'Slower please',
+      english: 'Please speak a little slowly',
+      nativeScript: 'ਥੋੜ੍ਹਾ ਹੌਲੀ ਬੋਲੋ ਜੀ',
+      romanized: 'Thoda hauli bolo ji',
+      culturalTip: 'Polite way to ask someone to slow down.',
+    },
+    {
+      id: 'rescue-pa-price',
+      label: 'How much?',
+      english: 'How much is this?',
+      nativeScript: 'ਇਹ ਕਿੰਨੇ ਦਾ ਹੈ ਜੀ?',
+      romanized: 'Eh kinne da hai ji?',
+      culturalTip: 'Everyday bazaar and dhaba price check.',
+    },
+  ],
+  'od-IN': [
+    {
+      id: 'rescue-od-wait',
+      label: 'One moment',
+      english: 'One moment, please',
+      nativeScript: 'ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ',
+      romanized: 'Tike apekshya karantu',
+      culturalTip: 'Polite "tike" + "-ntu" street pause cue.',
+    },
+    {
+      id: 'rescue-od-slow',
+      label: 'Slower please',
+      english: 'Please speak a little slowly',
+      nativeScript: 'ଟିକେ ଧୀରେ କୁହନ୍ତୁ',
+      romanized: 'Tike dhire kuhantu',
+      culturalTip: 'Gentle, respectful ask to slow down.',
+    },
+    {
+      id: 'rescue-od-price',
+      label: 'How much?',
+      english: 'How much is this?',
+      nativeScript: 'ଏହାର ଦାମ କେତେ?',
+      romanized: 'Ehaara daama kete?',
+      culturalTip: 'Clear price check for carts and markets.',
+    },
+  ],
 };
 
 export function getUniversalRescues(languageCode: LanguageCode): RescuePhrase[] {
@@ -278,6 +444,42 @@ export function getHelperIntroPhrase(languageCode: LanguageCode): {
       return {
         nativeScript: 'నమస్కారం, మనం సులభంగా మాట్లాడుకోవడానికి ఇది ఒక చిన్న అనువాద సహాయకం.',
         romanized: 'Namaskaram, manam sulabhanga maatlaadukovadaaniki idhi oka chinna anuvaada sahaayakam.',
+        english: 'Hello, this is a small translation helper so we can understand each other easily.',
+      };
+    case 'hi-IN':
+      return {
+        nativeScript: 'नमस्ते जी, यह एक छोटा अनुवाद सहायक है ताकि हम आसानी से बात कर सकें।',
+        romanized: 'Namaste ji, yeh ek chhota anuvaad sahaayak hai taaki hum aasaani se baat kar sakein.',
+        english: 'Hello, this is a small translation helper so we can understand each other easily.',
+      };
+    case 'bn-IN':
+      return {
+        nativeScript: 'নমস্কার, এটি একটি ছোট অনুবাদ সহায়ক যাতে আমরা সহজে কথা বলতে পারি।',
+        romanized: 'Nomoshkar, eti ekti chhoto onubaad sohaayok jaate aamra shohoje kotha bolte paari.',
+        english: 'Hello, this is a small translation helper so we can understand each other easily.',
+      };
+    case 'ml-IN':
+      return {
+        nativeScript: 'നമസ്കാരം, നമുക്ക് എളുപ്പത്തിൽ സംസാരിക്കാൻ സഹായിക്കുന്ന ഒരു ചെറിയ പരിഭാഷകനാണിത്.',
+        romanized: 'Namaskaram, namukku eluppathil samsaarikkaan sahaayikkunna oru cheriya paribhaashakanaanithu.',
+        english: 'Hello, this is a small translation helper so we can understand each other easily.',
+      };
+    case 'gu-IN':
+      return {
+        nativeScript: 'નમસ્તે, આ એક નાનું ભાષાંતર સહાયક છે જેથી આપણે સરળતાથી વાત કરી શકીએ.',
+        romanized: 'Namaste, aa ek naanu bhaashaantar sahaayak che jethi aapne saraltaathi vaat kari shakiye.',
+        english: 'Hello, this is a small translation helper so we can understand each other easily.',
+      };
+    case 'pa-IN':
+      return {
+        nativeScript: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ, ਇਹ ਇੱਕ ਛੋਟਾ ਅਨੁਵਾਦ ਸਹਾਇਕ ਹੈ ਤਾਂ ਜੋ ਅਸੀਂ ਆਸਾਨੀ ਨਾਲ ਗੱਲ ਕਰ ਸਕੀਏ।',
+        romanized: 'Sat Sri Akal ji, eh ikk chhota anuvaad sahaayak hai taan jo aseen aasaani naal gall kar sakiye.',
+        english: 'Hello, this is a small translation helper so we can understand each other easily.',
+      };
+    case 'od-IN':
+      return {
+        nativeScript: 'ନମସ୍କାର, ଏହା ଏକ ଛୋଟ ଅନୁବାଦ ସହାୟକ ଯାହା ଦ୍ୱାରା ଆମେ ସହଜରେ କଥା ହୋଇପାରିବା।',
+        romanized: 'Namaskar, ehaa eka chhota anubaada sahaayaka jaahaa dwaaraa aame sahajare kathaa hoipaaribaa.',
         english: 'Hello, this is a small translation helper so we can understand each other easily.',
       };
     default:

@@ -349,3 +349,67 @@ export function buildPracticeCoachPrompts(
 
   return { system, user };
 }
+
+export interface SignDigestPromptPayload {
+  documentType?: string;
+  headlineEnglish?: string;
+  navigationTip?: string;
+  items?: Array<{
+    english?: string;
+    romanized?: string;
+    nativeScript?: string;
+    note?: string;
+  }>;
+  suggestedCityNote?: {
+    title?: string;
+    content?: string;
+    category?: string;
+  } | null;
+}
+
+export function sanitizeSignDocumentType(
+  raw: string | undefined
+): 'signboard' | 'menu' | 'transit' | 'fare_card' | 'notice' | 'other' {
+  const clean = (raw ?? '').toLowerCase().trim();
+  if (
+    clean === 'signboard' ||
+    clean === 'menu' ||
+    clean === 'transit' ||
+    clean === 'fare_card' ||
+    clean === 'notice'
+  ) {
+    return clean;
+  }
+  return 'other';
+}
+
+export function buildSignDigestPrompts(input: {
+  city: string;
+  languageName: string;
+  languageCode: string;
+  extractedText: string;
+}): {
+  system: string;
+  user: string;
+} {
+  const system = [
+    `You are the Let's Talk street navigation guide in ${input.city} (${input.languageName}, ${input.languageCode}).`,
+    'A traveler photographed a local street signboard, bus board, shop menu, fare card, or notice using their camera because they are learning to SPEAK the language, NOT read the written script.',
+    'Return ONLY valid JSON with this exact schema:',
+    '{"documentType":"signboard"|"menu"|"transit"|"fare_card"|"notice"|"other","headlineEnglish":string,"navigationTip":string,"items":[{"english":string,"romanized":string,"nativeScript":string,"note":string}],"suggestedCityNote":{"title":string,"content":string,"category":"etiquette"|"place"|"food"|"transit"|"slang"}|null}',
+    'Rules:',
+    '- headlineEnglish: clear 1-sentence plain English summary of what this sign/menu/board tells the traveler right now.',
+    '- navigationTip: 1 practical street-navigation or local ordering/transit tip in plain English (under 24 words).',
+    '- items: 2 to 6 most actionable entries (dish names + prices, bus stops, directions, rules). For each item: clear english meaning, easy romanized pronunciation so the traveler can say it aloud, original nativeScript, and short note (e.g. price or usage cue).',
+    '- suggestedCityNote: 1 practical reusable city/place/food/transit tip worth saving to the City Diary, or null if purely generic.',
+  ].join('\n');
+
+  const user = [
+    `City: ${input.city}`,
+    `Language: ${input.languageName} (${input.languageCode})`,
+    'Text parsed by Sarvam Document AI (Vision):',
+    input.extractedText.slice(0, 1800),
+  ].join('\n');
+
+  return { system, user };
+}

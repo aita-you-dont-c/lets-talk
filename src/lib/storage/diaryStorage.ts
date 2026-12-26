@@ -509,3 +509,77 @@ export function touchDiaryVisited(diary: Diary): Diary {
     lastVisitedAt: new Date().toISOString(),
   };
 }
+
+export function addCityNoteToDiary(
+  diary: Diary,
+  payload: { title: string; content: string; category: CityNote['category'] }
+): { diary: Diary; added: boolean } {
+  const cleanTitle = payload.title.trim();
+  const cleanContent = payload.content.trim();
+  if (!cleanTitle || !cleanContent) return { diary, added: false };
+
+  const key = normalizeTextKey(cleanTitle);
+  const exists = diary.cityNotes.some((n) => normalizeTextKey(n.title) === key);
+  if (exists) return { diary, added: false };
+
+  const now = new Date().toISOString();
+  const newNote: CityNote = {
+    id: `note-scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: cleanTitle,
+    content: cleanContent,
+    category: payload.category,
+    createdAt: now,
+  };
+
+  return {
+    diary: {
+      ...diary,
+      cityNotes: [newNote, ...diary.cityNotes],
+      updatedAt: now,
+      lastVisitedAt: now,
+    },
+    added: true,
+  };
+}
+
+export function addVocabItemToDiary(
+  diary: Diary,
+  payload: {
+    nativeScript: string;
+    romanized: string;
+    english: string;
+    context: string;
+    culturalNote?: string;
+  }
+): { diary: Diary; added: boolean } {
+  const cleanNative = payload.nativeScript.trim();
+  const cleanEnglish = payload.english.trim();
+  if (!cleanNative || !cleanEnglish) return { diary, added: false };
+
+  const key = normalizeTextKey(cleanNative);
+  const exists = diary.vocab.some((v) => normalizeTextKey(v.nativeScript) === key);
+  if (exists) return { diary, added: false };
+
+  const now = new Date().toISOString();
+  const newItem: VocabItem = {
+    id: `vocab-scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    nativeScript: cleanNative,
+    romanized: payload.romanized.trim() || cleanEnglish,
+    english: cleanEnglish,
+    context: payload.context,
+    culturalNote: payload.culturalNote?.trim() || undefined,
+    masteryScore: 25,
+    attempts: 0,
+    createdAt: now,
+  };
+
+  return {
+    diary: {
+      ...diary,
+      vocab: [newItem, ...diary.vocab],
+      updatedAt: now,
+      lastVisitedAt: now,
+    },
+    added: true,
+  };
+}

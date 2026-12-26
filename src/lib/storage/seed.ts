@@ -795,6 +795,202 @@ export const CITY_PRESETS: CityPreset[] = [
       },
     ],
   },
+  {
+    id: 'amritsar-pa',
+    city: 'Amritsar',
+    stateRegion: 'Punjab',
+    languageName: 'Punjabi',
+    languageCode: 'pa-IN',
+    scriptName: 'Gurmukhi',
+    speakerVoice: 'anand_pa_conversation',
+    tagline: 'Golden Temple lanes, kulcha dhabas & hearty "Sat Sri Akal"',
+    starterPhrases: [
+      {
+        category: 'greetings',
+        english: 'Hello (respectful greeting)',
+        nativeScript: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ',
+        romanized: 'Sat Sri Akal ji',
+        culturalTip: 'Warmest universal Punjabi greeting; adding "ji" shows instant respect to anyone.',
+      },
+      {
+        category: 'polite',
+        english: 'Thank you very much',
+        nativeScript: 'ਬਹੁਤ ਧੰਨਵਾਦ ਜੀ',
+        romanized: 'Bahut dhannvaad ji',
+        culturalTip: 'Polite, heartfelt thanks at dhabas, auto stands, and heritage bazaars.',
+      },
+      {
+        category: 'numbers',
+        english: 'How much is this?',
+        nativeScript: 'ਇਹ ਕਿੰਨੇ ਦਾ ਹੈ ਜੀ?',
+        romanized: 'Eh kinne da hai ji?',
+        culturalTip: 'Works naturally at Hall Bazaar, lassi stalls, and phulkari shops.',
+      },
+      {
+        category: 'transit',
+        english: 'Please take me to the Golden Temple',
+        nativeScript: 'ਕਿਰਪਾ ਕਰਕੇ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਲੈ ਚੱਲੋ',
+        romanized: 'Kirpa karke Harmandir Sahib lai challo',
+        culturalTip: 'Locals call the Golden Temple "Darbar Sahib" or "Harmandir Sahib".',
+      },
+      {
+        category: 'food',
+        english: 'One Amritsari kulcha and sweet lassi, please',
+        nativeScript: 'ਇੱਕ ਅੰਮ੍ਰਿਤਸਰੀ ਕੁਲਚਾ ਤੇ ਮਿੱਠੀ ਲੱਸੀ ਦਿਓ ਜੀ',
+        romanized: 'Ikk Amritsari kulcha te mitthi lassi dio ji',
+        culturalTip: 'Classic morning order—mention "ghatt makkhan" if you prefer less butter.',
+      },
+      {
+        category: 'etiquette',
+        english: 'Please speak a little slowly',
+        nativeScript: 'ਥੋੜ੍ਹਾ ਹੌਲੀ ਬੋਲੋ ਜੀ',
+        romanized: 'Thoda hauli bolo ji',
+        culturalTip: 'Locals will happily slow down and repeat with warmth.',
+      },
+    ],
+    starterCityNotes: [
+      {
+        title: 'Using "Paaji", "Bhenji" & "Ji"',
+        content:
+          'Calling older men "Paaji" (brother) and women "Bhenji" (sister) with "ji" at the end makes every Amritsar street chat feel warm and neighborly.',
+        category: 'etiquette',
+      },
+      {
+        title: 'Heritage Walk & Kulcha Mornings',
+        content:
+          'Head to the pedestrian Heritage Street before 9 AM for crisp tandoori kulchas and frothy clay-cup lassi before the midday rush.',
+        category: 'food',
+      },
+    ],
+    simulatedScenarios: [
+      {
+        id: 'asr-kulcha-dhaba',
+        title: 'Morning Kulcha & Lassi Dhaba',
+        locationLabel: 'Hall Bazaar Corner Dhaba',
+        localRole: 'Dhaba host',
+        openingLocalNative: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਆਓ ਬੈਠੋ, ਗਰਮ ਅੰਮ੍ਰਿਤਸਰੀ ਕੁਲਚਾ ਤੇ ਠੰਢੀ ਲੱਸੀ ਲਿਆਵਾਂ?',
+        openingLocalRomanized: 'Sat Sri Akal ji! Aao baitho, garam Amritsari kulcha te thandhi lassi liaavaan?',
+        openingEnglish: 'Sat Sri Akal ji! Come sit, shall I bring hot Amritsari kulcha and chilled lassi?',
+        suggestedUserReplies: [
+          'Sat Sri Akal ji! One kulcha with chole and one sweet lassi please.',
+          'Please put a little less butter on top.',
+          'How much is the bill? Thank you so much!',
+        ],
+      },
+      {
+        id: 'asr-e-rickshaw-darbar',
+        title: 'E-Rickshaw to Darbar Sahib',
+        locationLabel: 'Amritsar Junction',
+        localRole: 'E-rickshaw driver',
+        openingLocalNative: 'ਦਰਬਾਰ ਸਾਹਿਬ ਜਾਣਾ ਹੈ ਜੀ? ਪੰਜਾਹ ਰੁਪਏ ਲੱਗਣਗੇ, ਆਓ ਬੈਠ ਜਾਓ।',
+        openingLocalRomanized: 'Darbar Sahib jaana hai ji? Panjaah rupaye lagange, aao baith jaao.',
+        openingEnglish: 'Going to Darbar Sahib ji? It will be 50 rupees, come hop in.',
+        suggestedUserReplies: [
+          'Yes ji, please drop me near the Heritage Street entrance.',
+          'Is there a luggage counter nearby?',
+          'Here is 50 rupees, bahut dhannvaad ji!',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'bhubaneswar-od',
+    city: 'Bhubaneswar',
+    stateRegion: 'Odisha',
+    languageName: 'Odia',
+    languageCode: 'od-IN',
+    scriptName: 'Odia',
+    speakerVoice: DEFAULT_SPEAKER_VOICE,
+    tagline: 'Temple lanes, dahibara carts & gentle "Namaskar"',
+    starterPhrases: [
+      {
+        category: 'greetings',
+        english: 'Hello (respectful greeting)',
+        nativeScript: 'ନମସ୍କାର, କେମିତି ଅଛନ୍ତି?',
+        romanized: 'Namaskar, kemiti achhanti?',
+        culturalTip: 'Polite Odia uses "-nti" verb endings (achhanti) for respect with strangers and elders.',
+      },
+      {
+        category: 'polite',
+        english: 'Thank you very much',
+        nativeScript: 'ବହୁତ ଧନ୍ୟବାଦ',
+        romanized: 'Bahut dhanyabaad',
+        culturalTip: 'Warm, gracious thanks appreciated at temples, markets, and auto stands.',
+      },
+      {
+        category: 'numbers',
+        english: 'How much is this?',
+        nativeScript: 'ଏହାର ଦାମ କେତେ?',
+        romanized: 'Ehaara daama kete?',
+        culturalTip: 'Clean, everyday question for street stalls, handloom shops, and fares.',
+      },
+      {
+        category: 'transit',
+        english: 'Please stop near Lingaraj Temple',
+        nativeScript: 'ଦୟାକରି ଲିଙ୍ଗରାଜ ମନ୍ଦିର ପାଖରେ ଅଟକନ୍ତୁ',
+        romanized: 'Dayakari Lingaraj Mandira paakhare atakantu',
+        culturalTip: 'Using "Dayakari" (please) + "-ntu" verb ending sounds naturally courteous in Odia.',
+      },
+      {
+        category: 'food',
+        english: 'One plate of dahibara aloodum, please',
+        nativeScript: 'ଗୋଟିଏ ପ୍ଲେଟ ଦହିବରା ଆଳୁଦମ ଦିଅନ୍ତୁ',
+        romanized: 'Gotie plet dahibara aloodum diantu',
+        culturalTip: 'Bhubaneswar’s beloved morning street breakfast—served in leaf bowls with ghugni.',
+      },
+      {
+        category: 'etiquette',
+        english: 'Please speak a little slowly',
+        nativeScript: 'ଟିକେ ଧୀରେ କୁହନ୍ତୁ',
+        romanized: 'Tike dhire kuhantu',
+        culturalTip: '"Tike" (a little) softens any street request in Odisha.',
+      },
+    ],
+    starterCityNotes: [
+      {
+        title: 'Using "Bhai" / "Apa" & polite "-ntu"',
+        content:
+          'Address vendors warmly as "Bhai" (brother) or "Apa" (elder sister) and pair requests with "tike" (a little) and "-ntu" endings.',
+        category: 'etiquette',
+      },
+      {
+        title: 'Old Town Temple Walk & Morning Dahibara',
+        content:
+          'Visit Ekamra Kshetra (Old Town) early in the morning when temple bells ring and dahibara aloodum carts are freshest.',
+        category: 'food',
+      },
+    ],
+    simulatedScenarios: [
+      {
+        id: 'bbi-dahibara-cart',
+        title: 'Morning Dahibara Aloodum Cart',
+        locationLabel: 'Old Town Bindu Sagar',
+        localRole: 'Cart vendor',
+        openingLocalNative: 'ନମସ୍କାର ଭାଇ! ଦହିବରା ଆଳୁଦମ ଖାଇବେ କି? ଗୋଟିଏ ପ୍ଲେଟ ଚାଳିଶ ଟଙ୍କା।',
+        openingLocalRomanized: 'Namaskar bhai! Dahibara aloodum khaaibe ki? Gotie plet chaalisha tankaa.',
+        openingEnglish: 'Namaskar brother! Would you like dahibara aloodum? One plate is 40 rupees.',
+        suggestedUserReplies: [
+          'Namaskar! Yes, one plate please with a little less spice.',
+          'Can I also get a cup of dahi water?',
+          'Delicious! Here is 40 rupees, bahut dhanyabaad.',
+        ],
+      },
+      {
+        id: 'bbi-auto-ekamra',
+        title: 'Auto to Ekamra Haat',
+        locationLabel: 'Master Canteen Square',
+        localRole: 'Auto driver',
+        openingLocalNative: 'ଏକାମ୍ର ହାଟ ଯିବେ କି? ଷାଠିଏ ଟଙ୍କା ହେବ, ଆସନ୍ତୁ ବସନ୍ତୁ।',
+        openingLocalRomanized: 'Ekamra Haat jibe ki? Shaathie tankaa heba, aasantu basantu.',
+        openingEnglish: 'Going to Ekamra Haat? It will be 60 rupees, please come sit.',
+        suggestedUserReplies: [
+          'Yes please, let us go to Ekamra Haat.',
+          'Please stop right outside the main gate.',
+          'Thank you very much!',
+        ],
+      },
+    ],
+  },
 ];
 
 export function createSeededBengaluruDiary(): Diary {

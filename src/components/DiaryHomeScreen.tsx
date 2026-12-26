@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, CheckCircle2, Clock, Plus, Users, X } from 'lucide-react';
+import { ArrowRight, Camera, CheckCircle2, Clock, Plus, Users, X } from 'lucide-react';
 import type { Diary, PrepCategory } from '@/types';
 import {
   ERRAND_SHORTCUTS,
@@ -14,6 +14,7 @@ interface DiaryHomeScreenProps {
   simCardDismissed: boolean;
   onDismissSimCard: () => void;
   onOpenErrandPrep: (category: PrepCategory) => void;
+  onOpenSignScanner: () => void;
   onLaunchSimulated: () => void;
   onOpenCitySwitcher: () => void;
   onOpenLeisure: () => void;
@@ -26,6 +27,7 @@ export function DiaryHomeScreen({
   simCardDismissed,
   onDismissSimCard,
   onOpenErrandPrep,
+  onOpenSignScanner,
   onLaunchSimulated,
   onOpenCitySwitcher,
   onOpenLeisure,
@@ -106,6 +108,30 @@ export function DiaryHomeScreen({
         >
           <span>Open phrasebook &amp; city notes</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+      </section>
+
+      {/* Street Navigation Camera (Document AI / Sarvam Vision) */}
+      <section aria-label="Street sign and menu camera" className="shrink-0">
+        <button
+          type="button"
+          onClick={onOpenSignScanner}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border-2 border-[#111111] bg-white px-4 py-3 text-left transition hover:bg-[#ebebea]"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111111] text-white">
+              <Camera className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[15px] font-bold leading-tight text-[#111111]">
+                Scan Sign or Menu
+              </p>
+              <p className="mt-0.5 text-xs text-[#525252]">
+                Translate street signs, bus boards &amp; menus aloud — no script reading needed
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
         </button>
       </section>
 

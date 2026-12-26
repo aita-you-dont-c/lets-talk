@@ -708,6 +708,7 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
           bulbul_tts: 0,
           mayura_translate: 0,
           sarvam_prism: 0,
+          document_ai: 0,
         },
         funnelCounts: {
           diary_created: 1,
@@ -715,6 +716,7 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
           bridge_turn_completed: 1,
           diary_item_auto_captured: 0,
           leisure_practice_completed: 0,
+          sign_scanned: 0,
           feedback_submitted: 0,
         },
         p50LatencyMs: 0,
