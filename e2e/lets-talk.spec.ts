@@ -515,4 +515,48 @@ test.describe("Let's Talk S1–S8b — Automated E2E & UX-01..UX-12 Regression S
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('Spoken practice keeps the mic open until Stop & Check, scores the attempt, and releases the mic on close', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        const stream = await original(constraints);
+        (window as unknown as { __micTracks: MediaStreamTrack[] }).__micTracks = stream.getTracks();
+        return stream;
+      };
+    });
+    const micState = () =>
+      page.evaluate(
+        () => (window as unknown as { __micTracks?: MediaStreamTrack[] }).__micTracks?.[0]?.readyState
+      );
+
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Primary diary modes' })
+      .getByRole('button', { name: 'Leisure', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Practice 1 Phrase' }).first().click();
+    const dialog = page.getByRole('dialog', { name: '1-Phrase spoken practice drill' });
+
+    await dialog.getByRole('button', { name: /Tap to Speak/i }).click();
+    const stopBtn = dialog.getByRole('button', { name: /Stop & Check/i });
+    await expect(stopBtn).toBeVisible();
+    await page.waitForTimeout(1500); // record long enough to pass the minimum clip length
+    expect(await micState(), 'Mic must stay open while recording').toBe('live');
+
+    await stopBtn.click();
+    await expect(dialog.getByRole('meter', { name: 'Clarity / Intelligibility' })).toBeVisible();
+    expect(await micState(), 'Mic must close after Stop & Check').toBe('ended');
+
+    // Closing mid-recording must also release the mic
+    await dialog.getByRole('button', { name: 'Try Again' }).click();
+    await dialog.getByRole('button', { name: /Tap to Speak/i }).click();
+    await expect(stopBtn).toBeVisible();
+    await expect.poll(micState).toBe('live');
+    await dialog.getByRole('button', { name: 'Close practice drill' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(micState).toBe('ended');
+  });
 });

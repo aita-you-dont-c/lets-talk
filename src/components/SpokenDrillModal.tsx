@@ -162,11 +162,14 @@ export function SpokenDrillModal({
     window.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', onVis);
     return () => {
-      stopTracksImmediately();
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [stage, onClose]);
+
+  // Release the mic on unmount only: the listener effect above re-runs on every stage change,
+  // so cleaning up there would close the mic as soon as recording starts.
+  useEffect(() => () => stopTracksImmediately(), []);
 
   const evaluateTranscript = async (transcript: string) => {
     setStage('evaluating');

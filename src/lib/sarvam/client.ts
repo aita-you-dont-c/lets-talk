@@ -61,6 +61,7 @@ import {
   isEchoingUserMessage,
   normalizeForCompare,
   parseStructuredJson,
+  PREP_PACK_SCHEMA,
   sanitizeCityNoteCategory,
   sanitizePrepCategory,
   sanitizeSignDocumentType,
@@ -1293,7 +1294,10 @@ export async function generatePrepPack(
         max_tokens: clampChatTokens(600, 'prep'),
         reasoning_effort: 'low',
         temperature: 0.4,
-        response_format: { type: 'json_object' },
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: 'prep_pack', strict: true, schema: PREP_PACK_SCHEMA },
+        },
       })
       .withRawResponse();
 

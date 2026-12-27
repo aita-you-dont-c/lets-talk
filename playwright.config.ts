@@ -9,7 +9,11 @@ const systemChromePath = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/b
   (p) => fs.existsSync(p)
 );
 
-const launchOptions = systemChromePath ? { executablePath: systemChromePath } : undefined;
+const launchOptions = {
+  ...(systemChromePath ? { executablePath: systemChromePath } : {}),
+  // Synthetic mic (test tone, auto-granted) so voice flows run without hardware or prompts.
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+};
 
 export default defineConfig({
   testDir: './e2e',

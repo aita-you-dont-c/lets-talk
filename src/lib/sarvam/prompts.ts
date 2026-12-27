@@ -310,6 +310,37 @@ export function buildSimulateStrangerPrompts(req: SimulateStrangerRequest): {
   return { system, user };
 }
 
+export const PREP_PACK_PHRASE_COUNT = 4;
+
+/** Strict output schema: in plain JSON mode the model often stops after a single phrase. */
+export const PREP_PACK_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['phrases'],
+  properties: {
+    phrases: {
+      type: 'array',
+      minItems: PREP_PACK_PHRASE_COUNT,
+      maxItems: PREP_PACK_PHRASE_COUNT,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['category', 'english', 'nativeScript', 'romanized', 'culturalTip'],
+        properties: {
+          category: {
+            type: 'string',
+            enum: ['greetings', 'polite', 'numbers', 'transit', 'food', 'etiquette'],
+          },
+          english: { type: 'string' },
+          nativeScript: { type: 'string' },
+          romanized: { type: 'string' },
+          culturalTip: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
 export function buildPrepPackPrompts(req: PrepPackRequest): {
   system: string;
   user: string;
@@ -318,7 +349,7 @@ export function buildPrepPackPrompts(req: PrepPackRequest): {
     `You are the Let's Talk language guide, creating a pocket survival phrase pack for a traveler in ${req.city} learning ${req.languageName} (${req.languageCode}).`,
     'Return ONLY valid JSON with this exact schema:',
     '{"phrases":[{"category":"greetings"|"polite"|"numbers"|"transit"|"food"|"etiquette","english":string,"nativeScript":string,"romanized":string,"culturalTip":string}]}',
-    'Provide exactly 4 practical, street-authentic everyday phrases (never archaic textbook lines). Keep culturalTip under 16 words in English.',
+    `Provide exactly ${PREP_PACK_PHRASE_COUNT} practical, street-authentic everyday phrases (never archaic textbook lines). Keep culturalTip under 16 words in English.`,
   ].join('\n');
 
   const user = `City: ${req.city}\nLanguage: ${req.languageName} (${req.languageCode})\nCategory: ${req.category}\nTopic: ${req.topic}`;

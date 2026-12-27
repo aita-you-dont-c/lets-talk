@@ -41,6 +41,7 @@ import {
 import { resetCaches } from '@/lib/sarvam/cache';
 import {
   evaluatePractice,
+  generatePrepPack,
   runBridgeTurn,
   runSimulatedStranger,
   synthesizeSpeech,
@@ -123,6 +124,40 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
         process.env[key] = val;
       }
     }
+  });
+
+  describe('Custom prep packs', () => {
+    it('requires four complete phrases through a strict JSON schema', async () => {
+      process.env.SARVAM_API_KEY = 'test-key';
+      const phrases = [1, 2, 3, 4].map((n) => ({
+        category: 'polite',
+        english: `Phrase ${n}`,
+        nativeScript: 'ನಮಸ್ಕಾರ',
+        romanized: 'Namaskara',
+        culturalTip: 'Say it warmly.',
+      }));
+      mockCompletionsV2.mockReturnValue(
+        makeRawResponse({ choices: [{ message: { content: JSON.stringify({ phrases }) } }] })
+      );
+
+      const pack = await generatePrepPack({
+        city: 'Bengaluru',
+        languageName: 'Kannada',
+        languageCode: 'kn-IN',
+        topic: 'asking for directions',
+        category: 'polite',
+      });
+
+      expect(pack.phrases).toHaveLength(4);
+      const { response_format: format } = mockCompletionsV2.mock.calls[0][0];
+      expect(format.type).toBe('json_schema');
+      expect(format.json_schema.strict).toBe(true);
+      const list = format.json_schema.schema.properties.phrases;
+      expect([list.minItems, list.maxItems]).toEqual([4, 4]);
+      expect(list.items.required).toEqual(
+        expect.arrayContaining(['english', 'nativeScript', 'romanized', 'culturalTip'])
+      );
+    });
   });
 
   describe('UX-04: 3-line turn fidelity & authoritative transliteration', () => {
