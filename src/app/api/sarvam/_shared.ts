@@ -7,7 +7,8 @@ import {
   recordFunnelEvent,
   SarvamGatewayError,
 } from '@/lib/sarvam';
-import type { FunnelEventName, LanguageCode, UserLanguage } from '@/types';
+import type { FunnelEventName, LanguageCode, PersonLineHint, UserLanguage } from '@/types';
+import { isUserLanguage } from '@/lib/i18n/languages';
 
 /* What every route does the same way: who is calling, what they may send, and how a failure is told. */
 
@@ -156,7 +157,8 @@ export function readSpokenLanguage(value: unknown): LanguageCode | UserLanguage 
 
 export function readUserLanguage(value: unknown): UserLanguage {
   if (value === undefined || value === null || value === '') return 'en-IN';
-  if (value !== 'en-IN' && value !== 'hi-IN') throw new BadRequest('That language is not supported.');
+  // English or any of the ten Indian languages the app teaches.
+  if (!isUserLanguage(value)) throw new BadRequest('That language is not supported.');
   return value;
 }
 
@@ -166,6 +168,22 @@ export function readTurns(value: unknown): Array<{ speaker: string; text: string
     .filter((turn) => typeof turn?.speaker === 'string' && typeof turn?.text === 'string')
     .slice(-MAX_RECENT_TURNS)
     .map((turn) => ({ speaker: turn.speaker.slice(0, 40), text: turn.text.slice(0, MAX_TEXT_CHARS) }));
+}
+
+/** Up to 12 of the person's lines, each field clipped, for the pretend local's context. */
+export function readPersonLines(value: unknown): PersonLineHint[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const clip = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, MAX_LABEL_CHARS) : undefined);
+  const lines = value
+    .filter((line) => typeof line?.native === 'string' && line.native.trim())
+    .slice(0, 12)
+    .map((line): PersonLineHint => ({
+      who: line.who === 'them' ? 'them' : 'you',
+      native: line.native.trim().slice(0, MAX_LABEL_CHARS),
+      ...(clip(line.sound) ? { sound: clip(line.sound) } : {}),
+      ...(clip(line.meaning) ? { meaning: clip(line.meaning) } : {}),
+    }));
+  return lines.length ? lines : undefined;
 }
 
 type Answer = (input: { sessionId: string }) => Promise<unknown>;

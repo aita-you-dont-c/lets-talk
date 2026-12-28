@@ -1,4 +1,16 @@
-import type { Bi, LanguageCode, PersonKind } from '@/types/diary';
+import type { Bi, BiKey, LanguageCode, PersonKind } from '@/types/diary';
+import { PACKS } from '@/lib/i18n/packs';
+import type { CityId, ReaderPack } from '@/lib/i18n/pack';
+
+/** Adds the nine other reader languages to an [en, hi] Bi, from `src/lib/i18n/lang/*`. Not yet checked by native readers. */
+function withPacks(base: Bi, pick: (pack: ReaderPack) => string | undefined): Bi {
+  const out: Bi = { ...base };
+  for (const [key, pack] of Object.entries(PACKS) as Array<[BiKey, ReaderPack | undefined]>) {
+    const text = pack && pick(pack);
+    if (text !== undefined) out[key] = text;
+  }
+  return out;
+}
 
 export interface KindText {
   name: Bi;
@@ -96,6 +108,16 @@ export const KINDS: Record<PersonKind, KindText> = {
   },
 };
 
+for (const kind of Object.keys(KINDS) as PersonKind[]) {
+  const text = KINDS[kind];
+  KINDS[kind] = {
+    name: withPacks(text.name, (p) => p.kinds[kind]?.name),
+    where: withPacks(text.where, (p) => (text.where.en ? p.kinds[kind]?.where || (text.where === EACH_TIME ? p.eachTime : undefined) : '')),
+    they: withPacks(text.they, (p) => p.kinds[kind]?.they),
+    pretend: withPacks(text.pretend, (p) => p.kinds[kind]?.pretend),
+  };
+}
+
 export interface LanguageText {
   name: Bi;
   yours: Bi;
@@ -109,7 +131,7 @@ const lang = (en: string, hi: string, scriptTag: string): LanguageText => ({
   scriptTag,
 });
 
-export const LANGUAGES: Record<LanguageCode, LanguageText> = {
+const RAW_LANGUAGES: Record<LanguageCode, LanguageText> = {
   'kn-IN': lang('Kannada', 'कन्नड़', 'kn'),
   'ta-IN': lang('Tamil', 'तमिल', 'ta'),
   'mr-IN': lang('Marathi', 'मराठी', 'mr'),
@@ -122,6 +144,17 @@ export const LANGUAGES: Record<LanguageCode, LanguageText> = {
   'od-IN': lang('Odia', 'ओड़िया', 'or'),
 };
 
+export const LANGUAGES: Record<LanguageCode, LanguageText> = Object.fromEntries(
+  (Object.entries(RAW_LANGUAGES) as Array<[LanguageCode, LanguageText]>).map(([code, text]) => [
+    code,
+    {
+      ...text,
+      name: withPacks(text.name, (p) => p.languages[code]?.name),
+      yours: withPacks(text.yours, (p) => p.languages[code]?.yours),
+    },
+  ])
+) as Record<LanguageCode, LanguageText>;
+
 export interface CityInfo {
   id: string;
   name: Bi;
@@ -131,7 +164,7 @@ export interface CityInfo {
 
 const city = (id: string, en: string, hi: string, region: string, languageCode: LanguageCode): CityInfo => ({
   id,
-  name: bi(en, hi),
+  name: withPacks(bi(en, hi), (p) => p.cities[id as CityId]),
   region,
   languageCode,
 });

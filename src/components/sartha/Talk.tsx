@@ -60,6 +60,8 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
   }, [open, sign]);
   const [leaving, setLeaving] = useState(false);
   const [answered, setAnswered] = useState(''); // the turn they've already tapped an answer to
+  /** The learner chose to type, so the full screen comes back even with the mic off. */
+  const [choseTyping, setChoseTyping] = useState(() => sign.length > 0);
   const screen = useRef<HTMLElement>(null);
   const local = LOCAL[languageCode];
   useFit(screen, [view, user, state.profile.loud]);
@@ -104,6 +106,12 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
   const ended = problem?.kind === 'limit' || problem?.kind === 'quiet' || problem?.kind === 'missing_key';
   const comingToYou = slow && !you?.carrying;
   const comingToThem = slow && Boolean(you?.carrying);
+  // Mic refused or missing: only the message, Type instead and Try again, until it works or they type.
+  const micBlocked = (problem?.kind === 'refused' || problem?.kind === 'none') && !choseTyping && !across && !them;
+  const openTyping = () => {
+    setChoseTyping(true);
+    layer.open({ kind: 'type' });
+  };
   const tapping = view.micOff && across && across.turnId !== answered && !ended && !leaving;
   const reply = (native: string, meaning: string) => {
     if (across) setAnswered(across.turnId);
@@ -115,7 +123,7 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
       <h1 className="sr">{t('talk')}</h1>
       <div className={`side them ${leaving ? '' : 'across'}`} id="themSide" lang={lang}>
         {comingToThem && <div className="gloss">{local.wait}</div>}
-        {across && problem?.kind !== 'limit' && problem?.kind !== 'missing_key' ? (
+        {micBlocked ? null : across && problem?.kind !== 'limit' && problem?.kind !== 'missing_key' ? (
           <div className="big">{across.native}</div>
         ) : problem?.kind === 'limit' ? (
           <div className="big">{problem.scope === 'session' ? local.wait : local.bye}</div>
@@ -139,7 +147,7 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
             </button>
           </div>
         )}
-        <div className="own">{them?.native}</div>
+        {!micBlocked && <div className="own">{them?.native}</div>}
       </div>
 
       <div className="scene">
@@ -161,7 +169,7 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
       </div>
 
       <div className="side" id="youSide">
-        {(problem?.kind === 'ask' || (first && !problem && !ambiguous && !comingToYou)) && (
+        {!micBlocked && (problem?.kind === 'ask' || (first && !problem && !ambiguous && !comingToYou)) && (
           <p className="soft with">{nameOf(person, user)}</p>
         )}
 
@@ -201,7 +209,7 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
           <ProblemText
             problem={problem}
             unsent={Boolean(you && !you.native)}
-            onType={() => layer.open({ kind: 'type' })}
+            onType={openTyping}
             onShow={() => layer.open({ kind: 'show' })}
             actions={actions}
           />
@@ -283,11 +291,13 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
       </div>
 
       <div className="bar" id="talkBar">
-        <button type="button" className="btn" onClick={() => layer.open({ kind: 'type' })}>
-          {t('type')}
-        </button>
+        {!micBlocked && (
+          <button type="button" className="btn" onClick={openTyping}>
+            {t('type')}
+          </button>
+        )}
         <button type="button" className="btn" onClick={holdUp}>
-          {t('hold')}
+          {t('showThem')}
         </button>
         <button type="button" className={`btn ${nextStep ? '' : 'main'}`} onClick={done} disabled={leaving}>
           {t('done')}
@@ -360,12 +370,12 @@ export function Reading({
   lang: string;
   soundLang: string;
 }) {
-  const { user } = useCity();
+  const { t } = useCity();
   return (
     <>
       <div className="big">
         {said.unsure ? (
-          <span className="maybe">{said.unsure.join(user === 'hi-IN' ? ' या ' : ' or ')}?</span>
+          <span className="maybe">{said.unsure.join(t('or'))}?</span>
         ) : (
           said.meaning
         )}
@@ -669,7 +679,7 @@ function HoldUp({
   onClose: () => void;
   onLoud: (text: string) => void;
 }) {
-  const { t, lang } = useCity();
+  const { t, lang, user } = useCity();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!;
@@ -680,7 +690,7 @@ function HoldUp({
     }
   }, [native]);
   return (
-    <Layer kind="hold" label={t('hold')} onClose={onClose}>
+    <Layer kind="hold" label={t('showThem')} onClose={onClose}>
       <div className="txt" lang={lang} ref={box}>
         <span>{native}</span>
       </div>

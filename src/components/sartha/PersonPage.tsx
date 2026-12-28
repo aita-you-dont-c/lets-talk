@@ -20,10 +20,12 @@ import {
   whereOf,
 } from '@/lib/view';
 import { useCity } from './app-context';
-import { announce, BackButton, DeletedLineUndoBar, Layer, LineManageSheet, LineRow, Sound, useLayer } from './ui';
+import { announce, BackButton, DeletedLineUndoBar, Layer, LineManageSheet, LineRow, Sound, useLayer, useWhoColumn } from './ui';
 
 export function PersonPage({ person }: { person: Person }) {
   const { diary, user, t, city, languageCode } = useCity();
+  const rows = useRef<HTMLDivElement>(null);
+  useWhoColumn(rows, `${user}|${diary.lines?.length ?? 0}|${person.id}`);
   const [prepBusyKind, setPrepBusyKind] = useState<'custom' | 'everyday' | null>(null);
   const [prepError, setPrepError] = useState<string | null>(null);
   const [typedSituation, setTypedSituation] = useState('');
@@ -145,7 +147,7 @@ export function PersonPage({ person }: { person: Person }) {
       <div className="top">
         <BackButton to="/">{city}</BackButton>
       </div>
-      <div className="scroll">
+      <div className="scroll" ref={rows}>
         <h1 className="pt">{personLabel(person, user)}</h1>
         <p className="sub">{about.filter(Boolean).join(' · ')}</p>
 

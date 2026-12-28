@@ -1,11 +1,13 @@
 import type { LanguageCode, SpokenLine, UserLanguage } from '@/types';
 import { soundFor } from '@/lib/script';
+import { biKey } from '@/lib/i18n/languages';
+import { PACKS } from '@/lib/i18n/packs';
 
 /* A small stock of street lines, the same ones in all ten languages. Sample mode is built on it, and
    a pretend chat falls back to it when the model's answer cannot be used.
    No native reader has checked these lines yet. */
 
-const MEANINGS = {
+export const STOCK_MEANINGS = {
   // The user says
   hello: ['Hello', 'नमस्ते'],
   howMuch: ['How much?', 'कितना हुआ?'],
@@ -34,6 +36,7 @@ const MEANINGS = {
   bye: ['Thank you, come again', 'धन्यवाद, फिर आइएगा'],
 } as const;
 
+const MEANINGS = STOCK_MEANINGS;
 export type StockLine = keyof typeof MEANINGS;
 
 const NATIVE: Record<LanguageCode, Record<StockLine, string>> = {
@@ -145,7 +148,19 @@ const HEARD_AS: Array<[StockLine, RegExp]> = [
   ['yes', /\b(yes|ok|okay|sure|alright)\b|हाँ|ठीक/i],
 ];
 
-export const meaningOf = (id: StockLine, user: UserLanguage): string => MEANINGS[id][user === 'hi-IN' ? 1 : 0];
+/** The stock line's meaning for this reader (English if a reader's translation is missing). */
+export const meaningOf = (id: StockLine, user: UserLanguage): string => {
+  const key = biKey(user);
+  if (key === 'en') return MEANINGS[id][0];
+  if (key === 'hi') return MEANINGS[id][1];
+  return PACKS[key]?.stock[id] || MEANINGS[id][0];
+};
+
+/** Every reader's wording of a stock line's meaning. */
+const allMeanings = (id: StockLine): string[] => [
+  ...MEANINGS[id],
+  ...Object.values(PACKS).map((pack) => pack?.stock[id] ?? '').filter(Boolean),
+];
 export const nativeOf = (id: StockLine, lang: LanguageCode): string => (NATIVE[lang] ?? NATIVE['kn-IN'])[id];
 
 export function stockLine(id: StockLine, lang: LanguageCode, user: UserLanguage): SpokenLine {
@@ -160,9 +175,9 @@ export function findNative(text: string, lang: LanguageCode): StockLine | undefi
   return (Object.keys(MEANINGS) as StockLine[]).find((id) => bare(nativeOf(id, lang)) === bare(text));
 }
 
-/** The stock line for something the user said in English or Hindi. */
+/** The stock line for something the user said in English, Hindi or (exactly) any reader language. */
 export function findMeaning(text: string): StockLine | undefined {
-  const exact = USER_LINES.find((id) => MEANINGS[id].some((meaning) => bare(meaning) === bare(text)));
+  const exact = USER_LINES.find((id) => allMeanings(id).some((meaning) => bare(meaning) === bare(text)));
   return exact ?? HEARD_AS.find(([, pattern]) => pattern.test(text))?.[0];
 }
 
@@ -192,7 +207,7 @@ export function pretendReply(input: {
   const script = SCRIPTS[place];
   const said = new Set(recentTexts.map((text) => findNative(text, languageCode)));
   for (const text of recentTexts) {
-    script.filter((id) => MEANINGS[id].some((meaning) => meaning === text)).forEach((id) => said.add(id));
+    script.filter((id) => allMeanings(id).some((meaning) => meaning === text)).forEach((id) => said.add(id));
   }
 
   const heard = findNative(userSaid, languageCode) ?? findMeaning(userSaid);

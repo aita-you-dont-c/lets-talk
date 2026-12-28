@@ -5,20 +5,24 @@ import type { SarvamProduct, TelemetrySnapshot } from '@/types';
 import { CALL_EVENT } from '@/lib/api';
 import { loadClientTelemetryState, mergeTelemetrySnapshot } from '@/lib/clientTelemetry';
 import { getOrCreateSessionId } from '@/lib/session';
+import { lineStateLabel, type StringKey } from '@/lib/i18n/strings';
+import { useApp } from './app-context';
 
 const WIDE = '(min-width: 1100px)';
 
-const PRODUCTS: Array<[SarvamProduct, string]> = [
-  ['saaras_v4', 'Speech to text'],
-  ['sarvam_105b', 'Translation and chat'],
-  ['bulbul_tts', 'Voice'],
-  ['mayura_translate', 'Translations'],
-  ['sarvam_prism', 'Came through'],
-  ['document_ai', 'Signs'],
+/** What each Sarvam product does here, in the reader's language. Prism's is the line state it decides. */
+const PRODUCTS: Array<[SarvamProduct, StringKey | 'came_through']> = [
+  ['saaras_v4', 'railSpeech'],
+  ['sarvam_105b', 'railChat'],
+  ['bulbul_tts', 'railVoice'],
+  ['mayura_translate', 'railTranslations'],
+  ['sarvam_prism', 'came_through'],
+  ['document_ai', 'railSigns'],
 ];
 
 /** For whoever runs the app: today's usage. Only beside the phone on a wide screen, never inside it. */
 export function Rail() {
+  const { t, user, uiLang } = useApp();
   const [wide, setWide] = useState(false);
   const [snapshot, setSnapshot] = useState<TelemetrySnapshot | null>(null);
 
@@ -51,49 +55,48 @@ export function Rail() {
   if (!wide || !snapshot) return null;
   const { guardrails, productCounts, p50LatencyMs, p95LatencyMs, recentCalls } = snapshot;
   return (
-    <aside className="rail" aria-label="Usage" lang="en">
-      <h2 className="h">Usage{guardrails.mockMode ? ' (sample answers, no credits)' : ''}</h2>
+    <aside className="rail" aria-label={t('railUsage')} lang={uiLang}>
+      <h2 className="h">
+        {t('railUsage')}
+        {guardrails.mockMode ? t('railSample') : ''}
+      </h2>
       <dl className="facts">
         <div>
-          <dt>Today</dt>
-          <dd>
-            {guardrails.dailyCallsUsed} of {guardrails.dailyCallCap}
-          </dd>
+          <dt>{t('railToday')}</dt>
+          <dd>{t('railOf', guardrails.dailyCallsUsed, guardrails.dailyCallCap)}</dd>
         </div>
         <div>
-          <dt>This session</dt>
-          <dd>
-            {guardrails.sessionCallsUsed} of {guardrails.sessionCallCap}
-          </dd>
+          <dt>{t('railSession')}</dt>
+          <dd>{t('railOf', guardrails.sessionCallsUsed, guardrails.sessionCallCap)}</dd>
         </div>
         <div>
-          <dt>Half take under / nearly all</dt>
+          <dt>{t('railSpeed')}</dt>
           <dd>
             {p50LatencyMs} / {p95LatencyMs} ms
           </dd>
         </div>
         <div>
-          <dt>Answered from cache</dt>
+          <dt>{t('railCache')}</dt>
           <dd>{guardrails.cacheHitRatePct}%</dd>
         </div>
       </dl>
-      <h2 className="h">Calls by product</h2>
+      <h2 className="h">{t('railByProduct')}</h2>
       <dl className="facts">
         {PRODUCTS.map(([id, label]) => (
           <div key={id}>
-            <dt>{label}</dt>
+            <dt>{label === 'came_through' ? lineStateLabel('came_through', user) : t(label)}</dt>
             <dd>{productCounts[id]}</dd>
           </div>
         ))}
       </dl>
-      <h2 className="h">Latest calls</h2>
+      <h2 className="h">{t('railLatest')}</h2>
       <ol className="facts">
         {recentCalls.slice(0, 6).map((c) => (
           <li key={c.id}>
-            <span>{c.operation}</span>
+            <span lang="en">{c.operation}</span>
             <span>
-              {c.cached ? 'cache' : `${c.latencyMs} ms`}
-              {c.warnings ? ' · warning' : ''}
+              {c.cached ? t('railCached') : `${c.latencyMs} ms`}
+              {c.warnings ? t('railWarning') : ''}
             </span>
           </li>
         ))}

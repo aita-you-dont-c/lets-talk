@@ -196,18 +196,18 @@ test.describe('With someone', () => {
     await expect(app.phone.locator('.hit')).toHaveCount(0);
   });
 
-  test('hold the phone up; Escape and Back close it, not the chat (P18)', async ({ app }) => {
+  test('show them the phone; Escape and Back close it, not the chat (P18)', async ({ app }) => {
     const diary = city();
     await app.open('/', { diaries: [diary] });
     await app.button('Talk').click();
-    await app.button('Type').click();
+    await app.button('Type instead').click(); // the mic is off: Type lives in the message until you choose it
     await app.phone.getByRole('button', { name: /One tea, please/ }).click();
-    await app.button('Hold up').click();
+    await app.button('Show them').click();
     const dialog = app.phone.getByRole('dialog');
     await expect(dialog.locator('.txt')).toHaveText(diary.lines![0].nativeScript);
     await app.page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    for (const name of ['Hold up', 'Type']) {
+    for (const name of ['Show them', 'Type']) {
       await app.button(name).click();
       await expect(dialog).toBeVisible();
       await app.page.goBack();
@@ -221,7 +221,7 @@ test.describe('With someone', () => {
   test('P4 typing: filter, Enter sends once, never an empty box', async ({ app }) => {
     await app.open('/', { diaries: [city()] });
     await app.button('Talk').click();
-    await app.button('Type').click();
+    await app.button('Type instead').click();
     const field = app.phone.getByRole('textbox');
     await field.press('Enter');
     await expect(app.phone.getByRole('dialog')).toBeVisible();
@@ -399,7 +399,7 @@ test('one of your lines needs no translation call', async ({ app }) => {
   app.page.on('request', (r) => r.url().includes('/api/sarvam/') && calls.push(r.url()));
   await app.open('/', { diaries: [diary] });
   await app.button('Talk').click();
-  await app.button('Type').click();
+  await app.button('Type instead').click();
   await app.phone.getByRole('button', { name: /How much\?/ }).first().click();
   await expect(app.theirs.locator('.big')).toHaveText(diary.lines!.find((l) => l.id === lineId(diary, 'tea', 'How much?'))!.nativeScript);
   expect(calls.filter((c) => c.includes('bridge'))).toEqual([]);

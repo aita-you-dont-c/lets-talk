@@ -6,6 +6,7 @@ import { translate, type StringArgs, type StringKey } from '@/lib/i18n/strings';
 import { useAppState, type AppState } from '@/lib/store';
 import { cityName, scriptTag, soundTag } from '@/lib/view';
 import type { CurlScript } from '@/lib/curl';
+import { readerTag } from '@/lib/i18n/languages';
 
 type Translate = <K extends StringKey>(key: K, ...args: StringArgs<K>) => string;
 
@@ -13,7 +14,7 @@ interface App {
   state: AppState;
   user: UserLanguage;
   /** The interface language, as a lang attribute: also the user's curl. */
-  uiLang: 'en' | 'hi';
+  uiLang: CurlScript;
   t: Translate;
   diary: Diary | null;
 }
@@ -29,7 +30,7 @@ export function AppProvider({ children, waiting }: { children: ReactNode; waitin
     return {
       state,
       user,
-      uiLang: user === 'hi-IN' ? 'hi' : 'en',
+      uiLang: readerTag(user),
       t: (key, ...args) => translate(user, key, ...args),
       diary: state.diaries.find((d) => d.id === state.activeId) ?? null,
     };

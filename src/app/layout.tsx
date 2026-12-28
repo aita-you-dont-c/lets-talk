@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Installer } from '@/components/sartha/Installer';
 import { fontVariables } from './fonts';
 import './sartha.css';
+import './sartha-home.css';
 
 export { metadata, viewport } from './metadata';
 

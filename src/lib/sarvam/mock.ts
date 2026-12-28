@@ -19,6 +19,7 @@ import type {
   UserLanguage,
 } from '@/types';
 import { SAMPLE_SIGNS } from '@/lib/content/signs';
+import { biKey } from '@/lib/i18n/languages';
 import { soundFor } from '@/lib/script';
 import { alignParts, lineMatch, splitWords } from './align';
 import { getExpressiveTtsPublicLabel } from './env';
@@ -292,6 +293,7 @@ export function mockPrepPack(req: PrepPackRequest, cached = false): PrepPackResp
         meaningBi: {
           en: meaningOf(id, 'en-IN'),
           hi: meaningOf(id, 'hi-IN'),
+          [biKey(user)]: meaningOf(id, user),
         },
         situation: req.situation?.trim() || undefined,
       });
@@ -337,6 +339,7 @@ export function mockScanDocument(input: {
 }): SignScanResponse {
   const user = input.userLanguage ?? 'en-IN';
   const sign = SAMPLE_SIGNS[input.languageCode] ?? SAMPLE_SIGNS['kn-IN'];
+  // Sample signs are written in English and Hindi; other readers see the English in sample mode.
   const at = user === 'hi-IN' ? 1 : 0;
   const meta = sampleMeta('docai', 65, input.sessionId);
   return {

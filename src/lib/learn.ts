@@ -10,6 +10,7 @@ import type {
 } from '@/types';
 import { ANYONE, STARTERS } from '@/lib/content/starters';
 import { soundFor } from '@/lib/script';
+import { BI_KEYS, hasAnyBi, READER_LANGUAGES } from '@/lib/i18n/languages';
 import { numbersIn } from '@/lib/sarvam/numbers';
 import {
   allLineKeys,
@@ -139,6 +140,13 @@ export function lineSkillStatus(
   };
 }
 
+/**
+ * Said alone on one day and not due again yet: it counts, and the next alone day (tomorrow or later) makes it
+ * `known`. Wording only; the rules above are unchanged.
+ */
+export const saidOnceWaiting = (status: LineSkillStatus): boolean =>
+  status.stage === 'getting_there' && status.aloneDays >= 1 && !status.isDue;
+
 export interface PersonLearningSummary {
   youCanSay: Line[];
   youCanCatch: Line[];
@@ -248,11 +256,21 @@ function hashSeed(input: string): number {
 }
 
 function meaningSignature(m: Bi): string {
-  return `${(m.en ?? '').trim().toLowerCase()}|${(m.hi ?? '').trim().toLowerCase()}`;
+  return BI_KEYS.map((k) => (m[k] ?? '').trim().toLowerCase()).join('|');
 }
 
 function hasAnyMeaning(m: Bi): boolean {
-  return Boolean(m.en?.trim() || m.hi?.trim());
+  return hasAnyBi(m);
+}
+
+/** "₹15 (Fifteen rupees)" for every reader: English and Hindi as written, the rest from the price in that language. */
+function priceMeaning(spec: SpokenPriceSpec): Bi {
+  const out: Bi = { en: spec.en, hi: spec.hi };
+  for (const reader of READER_LANGUAGES) {
+    if (reader.key === 'en' || reader.key === 'hi') continue;
+    out[reader.key] = `₹${spec.amount} (${spec.byLang[reader.code as LanguageCode]})`;
+  }
+  return out;
 }
 
 /**
@@ -472,11 +490,8 @@ function makePricePracticeItem(
   const d2 = distractors[((seed >>> 2) + 1) % distractors.length];
   const second = d2.amount === d1.amount ? distractors[(distractors.indexOf(d1) + 1) % distractors.length] : d2;
 
-  const correctMeaning: Bi = { en: chosen.en, hi: chosen.hi };
-  const opts: Bi[] = [
-    { en: d1.en, hi: d1.hi },
-    { en: second.en, hi: second.hi },
-  ];
+  const correctMeaning: Bi = priceMeaning(chosen);
+  const opts: Bi[] = [priceMeaning(d1), priceMeaning(second)];
   const correctIndex = (seed >>> 5) % 3;
   opts.splice(correctIndex, 0, correctMeaning);
 
@@ -549,7 +564,7 @@ export function buildPracticeQueue(
       };
     }
 
-    if (!line.meaning.en?.trim() && !line.meaning.hi?.trim()) return null;
+    if (!hasAnyBi(line.meaning)) return null;
     return {
       id: `item-${line.id}`,
       kind: 'say',

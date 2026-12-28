@@ -1,5 +1,13 @@
 import type { LanguageCode, UserLanguage } from '@/types';
 import { inLocalScript } from '@/lib/sarvam/direction';
+import { readerOf } from '@/lib/i18n/languages';
+
+/** Words of two or more letters in each reader script. */
+const OWN_WORDS: Record<string, RegExp> = {
+  Deva: /[\u0900-\u0963\u0966-\u097F]{2,}/g, Beng: /[\u0980-\u09FF]{2,}/g, Guru: /[\u0A00-\u0A7F]{2,}/g, Gujr: /[\u0A80-\u0AFF]{2,}/g,
+  Orya: /[\u0B00-\u0B7F]{2,}/g, Taml: /[\u0B80-\u0BFF]{2,}/g, Telu: /[\u0C00-\u0C7F]{2,}/g, Knda: /[\u0C80-\u0CFF]{2,}/g,
+  Mlym: /[\u0D00-\u0D7F]{2,}/g,
+};
 
 export interface Part {
   who: 'you' | 'them';
@@ -17,7 +25,8 @@ const HINDI_IN_LATIN =
   /\b(hai|hain|ho|hoon|mein|main|ka|ki|ke|ko|kya|kyun|kitna|kitne|kitni|kaise|kahan|nahi|nahin|bahut|chalo|chaliye|dijiye|dedo|lo|aap|mujhe|bhaiya|didi|accha|theek|zyada|kam)\b/gi;
 
 function isMine(text: string, user: UserLanguage): boolean {
-  if (user === 'hi-IN') return (text.match(/[\u0900-\u097F]{2,}/g)?.length ?? 0) >= 2;
+  const own = OWN_WORDS[readerOf(user).script];
+  if (own) return (text.match(own)?.length ?? 0) >= 2;
   const plain = text.replace(/’/g, "'");
   const words = plain.match(/[A-Za-z']+/g)?.length ?? 0;
   return words >= 2 && SMALL_WORDS.test(plain) && !(words <= 4 && ANYONES.test(plain));
@@ -30,8 +39,8 @@ function isMine(text: string, user: UserLanguage): boolean {
  * 'muddled': two people, but what the user said can't be trusted.
  */
 export function splitSpeakers(transcript: string, language: LanguageCode, user: UserLanguage): Part[] | 'muddled' | null {
-  // A Hindi reader's words look the same as Marathi or Hindi ones.
-  if (user === 'hi-IN' && (language === 'hi-IN' || language === 'mr-IN')) return null;
+  // A reader whose script is the city's (Hindi reader in Mumbai, Tamil reader in Chennai) can't be told apart by script.
+  if (user !== 'en-IN' && readerOf(user).script === readerOf(language).script) return null;
 
   // A full stop ends a sentence only before a space, so 9.30 and ₹1.50 stay whole.
   const sentences = transcript.match(/.+?(?:[.?!।॥]+(?=\s|$)|$)/gsu)?.map((s) => s.trim()).filter(Boolean) ?? [];

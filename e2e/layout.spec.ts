@@ -85,7 +85,7 @@ for (const [width, height] of SIZES) {
       await expect(app.theirs.locator('.big')).not.toBeEmpty();
       await look('pretend answered');
       await app.at(`/talk/${auto}`);
-      await app.phone.locator('#talkBar .btn').first().click();
+      await app.phone.locator('#youSide .problem .btn.main').click();
       await look('type sheet');
       await app.phone.getByRole('dialog').locator('.opt').first().click();
       await expect(app.theirs.locator('.reply')).toBeVisible();
@@ -115,10 +115,10 @@ for (const { languageCode, name } of CITIES.filter((c, i) => CITIES.findIndex((x
       bad.push(...(await app.page.evaluate(faults)).map((m) => `${path.split('/')[1]}: ${m}`));
     }
     await expect(app.theirs).toHaveAttribute('lang', languageCode.slice(0, 2) === 'od' ? 'or' : languageCode.slice(0, 2));
-    const font = await app.theirs.locator('.big').evaluate((e) => getComputedStyle(e).fontFamily);
-    expect(font).toMatch(/Anek/);
     await app.type('Is it far?');
     await expect(app.theirs.locator('.big')).toHaveText(/[\u0900-\u0D7F]/);
+    // Polled: the reply line can be swapped for a new element just as it is read (flaky before this change too).
+    await expect.poll(() => app.theirs.locator('.big').evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/Anek/);
     await expect(app.theirs.locator('.reply')).toBeVisible();
     bad.push(...(await app.page.evaluate(faults)).map((m) => `answering: ${m}`));
     expect([...new Set(bad)]).toEqual([]);

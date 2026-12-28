@@ -108,7 +108,9 @@ describe('people, languages and cities', () => {
 
   it('gives each language its own tag', () => {
     expect(LANGUAGES['od-IN'].scriptTag).toBe('or');
-    expect(LANGUAGES['kn-IN'].yours).toEqual({ en: 'Your Kannada', hi: 'आपकी कन्नड़' });
+    expect(LANGUAGES['kn-IN'].yours).toMatchObject({ en: 'Your Kannada', hi: 'आपकी कन्नड़' });
+    // Every reader language has its own "Your Kannada".
+    expect(Object.keys(LANGUAGES['kn-IN'].yours).length).toBeGreaterThanOrEqual(11);
     expect(new Set(CODES.map((c) => LANGUAGES[c].scriptTag)).size).toBe(CODES.length);
   });
 

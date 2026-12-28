@@ -5,9 +5,11 @@ import type {
   PrepPackRequest,
   SignDocumentType,
   SimulateStrangerRequest,
+  PersonLineHint,
   UserLanguage,
 } from '@/types';
 import type { Direction } from './direction';
+import { readerOf } from '@/lib/i18n/languages';
 import { clampConversationHistory } from './guardrails';
 
 type JsonSchema = Record<string, unknown>;
@@ -26,8 +28,29 @@ function objectOf(properties: Record<string, JsonSchema>): JsonSchema {
   return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties };
 }
 
-const readerLanguage = (user: UserLanguage | undefined) =>
-  user === 'hi-IN' ? 'simple everyday Hindi in Devanagari script' : 'simple everyday English';
+const SCRIPT_NAMES: Record<string, string> = {
+  Latn: 'Latin', Deva: 'Devanagari', Beng: 'Bengali', Guru: 'Gurmukhi', Gujr: 'Gujarati', Orya: 'Odia',
+  Taml: 'Tamil', Telu: 'Telugu', Knda: 'Kannada', Mlym: 'Malayalam',
+};
+
+/** How to ask the model for text this reader reads: "simple everyday Tamil in Tamil script". */
+export const readerLanguage = (user: UserLanguage | undefined) => {
+  const reader = readerOf(user ?? 'en-IN');
+  return reader.code === 'en-IN'
+    ? 'simple everyday English'
+    : `simple everyday ${reader.english} in ${SCRIPT_NAMES[reader.script]} script, worded to fit any gender`;
+};
+
+/** Context lines that tell the pretend local who they are: their own lines, prices included. */
+function personLinesBlock(lines: PersonLineHint[] | undefined): string {
+  if (!lines?.length) return '';
+  const rows = lines.slice(0, 12).map((line) => {
+    const said = line.who === 'them' ? 'You say' : 'Visitor says';
+    const extra = [line.sound && `sounds like "${line.sound}"`, line.meaning && `means "${line.meaning}"`].filter(Boolean).join(', ');
+    return `- ${said}: ${line.native}${extra ? ` (${extra})` : ''}`;
+  });
+  return `Lines this person and visitor already use (stay consistent with them: same items, same prices, same way of speaking):\n${rows.join('\n')}`;
+}
 
 const VALID_PREP_CATEGORIES: ReadonlySet<PrepCategory> = new Set([
   'greetings',
@@ -277,6 +300,10 @@ export function buildBridgePrompts(
   };
 }
 
+/** The meaning of a tapped local line, as context under it. The local heard the line, not this. */
+const meaningNote = (meaning: string | undefined, said: string) =>
+  meaning?.trim() && meaning.trim() !== said ? `\n(It means: ${meaning.trim()})` : '';
+
 export function buildSimulateStrangerPrompts(
   req: SimulateStrangerRequest,
   opts?: { strictRetry?: boolean }
@@ -290,7 +317,7 @@ export function buildSimulateStrangerPrompts(
     opts?.strictRetry
       ? `IMPORTANT: Your previous draft was invalid or echoed the visitor. Answer directly as the ${req.localRole} in ${req.languageName} script ONLY, with a clear meaning in ${reader}.`
       : '',
-    `reply: one short spoken sentence in ${req.languageName} script.`,
+    `reply: one short spoken sentence in ${req.languageName} script, about 6 words or fewer, as a busy ${req.localRole} really talks. Prices, items and wording must match the lines this person already uses (if their lines say tea is ₹15, it is ₹15).`,
     `meaning: what your reply means, in ${reader}.`,
     `replies: one or two short, polite lines the visitor would naturally say back to you next. The visitor orders, asks, thanks or refuses. They never make, bring, serve or sell anything. For each, native is the line in ${req.languageName} script and meaning is the same line in ${reader}.`,
     'Never give tips or explain customs.',
@@ -300,9 +327,12 @@ export function buildSimulateStrangerPrompts(
 
   const user = [
     `Where you are: ${req.scenario}`,
+    personLinesBlock(req.personLines),
     `Said earlier:\n${earlierTurns(req.recentTurns) || 'Nothing yet'}`,
-    `The visitor JUST said to you:\n${userMessage}`,
-  ].join('\n\n');
+    `The visitor JUST said to you:\n${userMessage}${meaningNote(req.userMeaning, userMessage)}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   return {
     system,
@@ -316,6 +346,9 @@ export function buildSimulateStrangerPrompts(
 }
 
 export const PREP_PACK_PHRASE_COUNT = 4;
+
+/** Readers other than English and Hindi get their own meaning field in prep packs. */
+const hasOwnReader = (user: UserLanguage | undefined) => Boolean(user && user !== 'en-IN' && user !== 'hi-IN');
 
 export function buildPrepPackPrompts(req: PrepPackRequest): Prompt {
   const role = req.role?.trim() ?? '';
@@ -333,6 +366,7 @@ export function buildPrepPackPrompts(req: PrepPackRequest): Prompt {
     `nativeScript: everyday polite spoken ${req.languageName} in ${req.languageName} script only, at most 8 words. Never a stiff textbook sentence.`,
     'meaningEn: simple everyday English meaning of that line.',
     'meaningHi: simple everyday Hindi meaning in Devanagari script, worded to fit any visitor gender.',
+    ...(hasOwnReader(req.userLanguage) ? [`meaningReader: the same meaning in ${readerLanguage(req.userLanguage)}.`] : []),
     'Never include cultural trivia tips, advice, or notes.',
   ].join('\n');
 
@@ -358,6 +392,7 @@ export function buildPrepPackPrompts(req: PrepPackRequest): Prompt {
           nativeScript: text,
           meaningEn: text,
           meaningHi: text,
+          ...(hasOwnReader(req.userLanguage) ? { meaningReader: text } : {}),
         }),
       },
     }),

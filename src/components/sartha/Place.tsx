@@ -4,7 +4,9 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import type { Diary, LanguageCode } from '@/types';
 import { LANGUAGES, type CityInfo } from '@/lib/content/people';
 import { backTo, go, reset } from '@/lib/router';
-import { biKey, citiesFor, createCity, exportBackupJson, importBackupJson } from '@/lib/storage/sartha';
+import { citiesFor, createCity, exportBackupJson, importBackupJson } from '@/lib/storage/sartha';
+import { pickBi, READER_LANGUAGES } from '@/lib/i18n/languages';
+import type { UserLanguage } from '@/types';
 import { deleteEverything, getState, update, type Profile } from '@/lib/store';
 import { cityName, languageName } from '@/lib/view';
 import { useApp } from './app-context';
@@ -22,8 +24,9 @@ export function Place() {
     profile: Profile;
   } | null>(null);
 
-  const clash = user === 'hi-IN' && diary?.languageCode === 'hi-IN';
-  const cities = state.diaries.filter((d) => user !== 'hi-IN' || d.languageCode !== 'hi-IN');
+  // A reader has nothing to translate in a city that speaks their own language (Hindi in Delhi, Tamil in Chennai).
+  const clash = diary?.languageCode === user;
+  const cities = state.diaries.filter((d) => d.languageCode !== user);
   const { loud } = state.profile;
 
   const saveCopy = () => {
@@ -116,18 +119,7 @@ export function Place() {
         </button>
 
         <h2 className="h">{t('youRead')}</h2>
-        <Choices label={t('youRead')}>
-          {(['en-IN', 'hi-IN'] as const).map((language) => (
-            <Choice
-              key={language}
-              lang={language.slice(0, 2)}
-              on={user === language}
-              onPick={() => update((s) => ({ profile: { ...s.profile, language } }))}
-            >
-              {language === 'hi-IN' ? 'हिन्दी' : 'English'}
-            </Choice>
-          ))}
-        </Choices>
+        <ReaderChoices onPicked={() => undefined} />
 
         <h2 className="h">{t('voice')}</h2>
         <button
@@ -270,8 +262,8 @@ export function NewCity({ then, own }: { then: string; own: boolean }) {
   const { state, t, user, diary } = useApp();
   const [name, setName] = useState('');
   const [language, setLanguage] = useState<LanguageCode | null>(null);
-  const languages = (Object.keys(LANGUAGES) as LanguageCode[]).filter((l) => user !== 'hi-IN' || l !== 'hi-IN');
-  const clash = user === 'hi-IN' && diary?.languageCode === 'hi-IN';
+  const languages = (Object.keys(LANGUAGES) as LanguageCode[]).filter((l) => l !== user);
+  const clash = diary?.languageCode === user;
 
   const choose = (city: CityInfo | { name: string; languageCode: LanguageCode }) => {
     const label = 'id' in city ? city.name.en : city.name.trim();
@@ -328,24 +320,24 @@ export function NewCity({ then, own }: { then: string; own: boolean }) {
             <Choices label={t('spokenThere')}>
               {languages.map((l) => (
                 <Choice key={l} on={l === language} onPick={() => setLanguage(l)}>
-                  {LANGUAGES[l].name[biKey(user)]}
+                  {pickBi(LANGUAGES[l].name, user)}
                 </Choice>
               ))}
             </Choices>
-            {user === 'hi-IN' && !clash && <p className="msg soft">{t('readsThat')}</p>}
+            {user !== 'en-IN' && !clash && <p className="msg soft">{t('readsThat')}</p>}
           </>
         ) : (
           <>
             {citiesFor(user).map((city) => (
               <button className="opt" key={city.id} onClick={() => choose(city)}>
-                <b>{city.name[biKey(user)]}</b>
+                <b>{pickBi(city.name, user)}</b>
                 <span className="soft">{languageName(city.languageCode, user)}</span>
               </button>
             ))}
             <button className="link" onClick={() => go(`/place/new/${then || 'add'}/own`)}>
               {t('cityNotListed')}
             </button>
-            {user === 'hi-IN' && !clash && <p className="msg soft">{t('readsThat')}</p>}
+            {user !== 'en-IN' && !clash && <p className="msg soft">{t('readsThat')}</p>}
           </>
         )}
       </div>
@@ -360,6 +352,57 @@ export function NewCity({ then, own }: { then: string; own: boolean }) {
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** The language's name in the current reader's language, when it differs from its own name ("Tamil" under தமிழ்). */
+function noteFor(code: UserLanguage, user: UserLanguage, own: string): string | undefined {
+  if (code === 'en-IN') return undefined;
+  const name = pickBi(LANGUAGES[code as LanguageCode].name, user);
+  return name && name !== own ? name : undefined;
+}
+
+/** Every language Sartha can be read in, each named in its own script. */
+function ReaderChoices({ onPicked }: { onPicked: (language: UserLanguage) => void }) {
+  const { t, user } = useApp();
+  return (
+    <Choices label={t('youRead')}>
+      {READER_LANGUAGES.map((reader) => (
+        <Choice
+          key={reader.code}
+          lang={reader.tag}
+          on={user === reader.code}
+          note={noteFor(reader.code, user, reader.own)}
+          onPick={() => {
+            update((s) => ({ profile: { ...s.profile, language: reader.code } }));
+            onPicked(reader.code);
+          }}
+        >
+          {reader.own}
+        </Choice>
+      ))}
+    </Choices>
+  );
+}
+
+/** "You read": a list of the 11 reader languages, like the city list. Picking one goes back. */
+export function ReaderPicker({ then }: { then: string }) {
+  const { t } = useApp();
+  const back = () => backTo(then === 'start' ? '/start' : '/place');
+  return (
+    <section className="screen" id="reader">
+      <div className="top">
+        <button className="backb" onClick={back}>
+          {t('back')}
+        </button>
+      </div>
+      <div className="scroll">
+        <h1 className="pt" style={{ marginBottom: 14 }}>
+          {t('youRead')}
+        </h1>
+        <ReaderChoices onPicked={back} />
+      </div>
     </section>
   );
 }

@@ -10,13 +10,29 @@ export type LanguageCode =
   | 'pa-IN'
   | 'od-IN';
 
-/** Languages the interface, meanings and sound lines can be written in. */
-export type UserLanguage = 'en-IN' | 'hi-IN';
+/** Languages the interface, meanings and sound lines can be written in: English or any Indian language the app teaches. */
+export type UserLanguage = 'en-IN' | LanguageCode;
 
-/** The same words in each interface language. A missing one falls back to the other. */
+/** The short key a reader language is stored under in a `Bi`: 'en-IN' -> 'en', 'ta-IN' -> 'ta'. */
+export type BiKey = 'en' | 'hi' | 'kn' | 'ta' | 'te' | 'mr' | 'bn' | 'ml' | 'gu' | 'pa' | 'od';
+
+/**
+ * The same words in each reader language. Older saved data has only `en` and `hi`; every other key is
+ * optional, and a missing one falls back (reader -> English -> Hindi), never to blank.
+ * Use `pickBi` / `pickMeaning` from `@/lib/i18n/languages` to read it.
+ */
 export interface Bi {
   en?: string;
   hi?: string;
+  kn?: string;
+  ta?: string;
+  te?: string;
+  mr?: string;
+  bn?: string;
+  ml?: string;
+  gu?: string;
+  pa?: string;
+  od?: string;
 }
 
 /** A job, never a name. `other` is one the user typed, such as "Barber". */
@@ -96,6 +112,8 @@ export interface Line {
   heardAt?: string;
   /** When it was last practised. */
   triedAt?: string;
+  /** When the learner kept it (e.g. in a practice chat). Not real talk. */
+  keptAt?: string;
   encounterId?: string;
   createdAt: string;
   /** The saved item this line was moved from, so a second migration adds nothing. */

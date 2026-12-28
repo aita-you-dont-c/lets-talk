@@ -1,13 +1,14 @@
 import type { Diary, Encounter, LanguageCode, Line, Person, UserLanguage } from '@/types';
 import { CITIES, KINDS, LANGUAGES } from '@/lib/content/people';
 import { STARTERS } from '@/lib/content/starters';
-import { STRINGS } from '@/lib/i18n/strings';
+import { translate } from '@/lib/i18n/strings';
+import { pickBi, readerOf } from '@/lib/i18n/languages';
 import type { CurlScript } from '@/lib/curl';
-import { biKey, effectivePersonIds, isHeardWith, isKnown, lineKey } from '@/lib/storage/sartha';
+import { effectivePersonIds, isHeardWith, isKnown, lineKey } from '@/lib/storage/sartha';
 
 /* Reading what is kept, in the user's language. */
 
-const pick = (text: { en?: string; hi?: string }, user: UserLanguage) => text[biKey(user)] || text.en || text.hi || '';
+const pick = pickBi;
 
 export const nameOf = (person: Person, user: UserLanguage) =>
   (person.kind === 'other' && person.label) || person.label || pick(KINDS[person.kind].name, user);
@@ -25,13 +26,13 @@ export const theyOf = (person: Person, user: UserLanguage) =>
 /** "the tea stall", in the middle of a sentence. Jobs the user typed stay as they typed them. */
 export const nameInSentence = (person: Person, user: UserLanguage) => {
   const name = nameOf(person, user);
-  return user === 'hi-IN' || person.kind === 'other' || Boolean(person.label) ? name : name[0].toLowerCase() + name.slice(1);
+  return user !== 'en-IN' || person.kind === 'other' || Boolean(person.label) ? name : name[0].toLowerCase() + name.slice(1);
 };
 
 /** "The seller", at the start of a sentence (or lowercase "the seller" after "To"). */
 export const theyInSentence = (person: Person, user: UserLanguage, lowercaseArticle = false) => {
   const they = theyOf(person, user);
-  if (user === 'hi-IN' || person.kind === 'anyone' || (!person.label && person.kind === 'other')) return they;
+  if (user !== 'en-IN' || person.kind === 'anyone' || (!person.label && person.kind === 'other')) return they;
   if (/^(the|a|an|my)\s+/i.test(they)) {
     return lowercaseArticle ? they[0].toLowerCase() + they.slice(1) : they;
   }
@@ -46,7 +47,7 @@ export const jobOf = (person: Person) =>
 export const pretendOf = (person: Person, user: UserLanguage) => {
   const custom = (person.kind === 'other' && person.label) || person.label;
   if (!custom) return pick(KINDS[person.kind].pretend, user);
-  if (user === 'hi-IN') return custom;
+  if (user !== 'en-IN') return custom;
   if (/^(the|a|an|my)\s+/i.test(custom)) return custom;
   const article = /^[aeiou]/i.test(custom) ? 'an' : 'a';
   return `${article} ${custom}`;
@@ -65,8 +66,7 @@ export const yourLanguage = (code: LanguageCode, user: UserLanguage) => pick(LAN
 
 /** BCP 47 tags: the local script, and a sound line written in the user's script. */
 export const scriptTag = (code: LanguageCode) => LANGUAGES[code].scriptTag as CurlScript;
-export const soundTag = (code: LanguageCode, user: UserLanguage) =>
-  `${scriptTag(code)}-${user === 'hi-IN' ? 'Deva' : 'Latn'}`;
+export const soundTag = (code: LanguageCode, user: UserLanguage) => `${scriptTag(code)}-${readerOf(user).script}`;
 
 function starterOrderMap(languageCode: LanguageCode, kind: Person['kind']): Map<string, number> {
   const def = STARTERS[languageCode]?.find((s) => s.kind === kind);
@@ -142,13 +142,13 @@ export function opener(diary: Diary, personId: string, known: ReadonlySet<string
 }
 
 /** When a line last came up, in a chat or in practice. */
-const lastUsed = (l: Line) => [l.heardAt ?? '', l.triedAt ?? ''].sort()[1];
+const lastUsed = (l: Line) => [l.heardAt ?? '', l.triedAt ?? '', l.keptAt ?? ''].sort()[2];
 
-/** Every active line heard, said or practised in this city, newest first, each wording once. */
+/** Every active line heard, said, kept or practised in this city, newest first, each wording once. */
 export function everyLine(diary: Diary): Line[] {
   const seen = new Set<string>();
   return (diary.lines ?? [])
-    .filter((l) => !l.deletedAt && (l.heardAt || l.state !== 'not_tried' || l.situation))
+    .filter((l) => !l.deletedAt && (l.heardAt || l.keptAt || l.state !== 'not_tried' || l.situation))
     .sort((a, b) => lastUsed(b).localeCompare(lastUsed(a)))
     .filter((l) => {
       const key = `${l.who}|${lineKey(l.nativeScript)}`;
@@ -159,6 +159,9 @@ export function everyLine(diary: Diary): Line[] {
 }
 
 const DAY = 86_400_000;
+
+/** Odia's LanguageCode is od-IN, but its locale tag is or-IN. */
+const dateLocale = (user: UserLanguage) => (user === 'od-IN' ? 'or-IN' : user);
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 export function daysAgo(iso: string, now = new Date()): number {
@@ -168,16 +171,15 @@ export function daysAgo(iso: string, now = new Date()): number {
 export const monthOf = (iso: string, user: UserLanguage, now = new Date()) => {
   const date = new Date(iso);
   const sameYear = date.getFullYear() === now.getFullYear();
-  return date.toLocaleDateString(user, { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  return date.toLocaleDateString(dateLocale(user), { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
 };
 
-/** Hindi says कल for both yesterday and tomorrow, so it names the day instead. */
+/** Hindi (and several other languages) say one word for yesterday and tomorrow, so only English says "yesterday"; the rest name the day. */
 export function whenText(iso: string, user: UserLanguage, now = new Date()): string {
-  const i = user === 'hi-IN' ? 1 : 0;
   const days = daysAgo(iso, now);
-  if (days <= 0) return STRINGS.today[i];
-  if (days === 1 && user === 'en-IN') return STRINGS.yesterday[i];
-  if (days < 7) return new Date(iso).toLocaleDateString(user, { weekday: 'long' });
-  if (days < 14) return STRINGS.lastWeek[i];
+  if (days <= 0) return translate(user, 'today');
+  if (days === 1 && user === 'en-IN') return translate(user, 'yesterday');
+  if (days < 7) return new Date(iso).toLocaleDateString(dateLocale(user), { weekday: 'long' });
+  if (days < 14) return translate(user, 'lastWeek');
   return monthOf(iso, user, now);
 }

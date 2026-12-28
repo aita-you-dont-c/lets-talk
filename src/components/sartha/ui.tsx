@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { Line, Person } from '@/types';
 import { api, speak } from '@/lib/api';
 import { curlPath, type CurlScript } from '@/lib/curl';
@@ -82,6 +82,32 @@ export function Sound({ line, plain }: { line: Pick<Line, 'nativeScript' | 'soun
       ))}
     </span>
   );
+}
+
+/**
+ * Widens the "who said it" column of the line rows inside `box` to its widest word (at least 78px, at most
+ * 45% of the row), so a label such as வியாபாரி or പച്ചക്കറിക്കാരൻ is never split inside a word. One width for
+ * every row, so the lines stay aligned.
+ */
+export function useWhoColumn(box: RefObject<HTMLElement | null>, content: unknown) {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.setProperty('--who', 'min-content');
+      let widest = 78;
+      for (const w of el.querySelectorAll<HTMLElement>('.ln .w')) widest = Math.max(widest, Math.ceil(w.getBoundingClientRect().width));
+      el.style.setProperty('--who', `${Math.min(widest, Math.floor(el.clientWidth * 0.45))}px`);
+    };
+    fit();
+    let on = true;
+    void document.fonts?.ready.then(() => on && fit());
+    window.addEventListener('resize', fit);
+    return () => {
+      on = false;
+      window.removeEventListener('resize', fit);
+    };
+  }, [box, content]);
 }
 
 /** One line, everywhere it appears. Opens it in Practise; optional trailing button manages it. */

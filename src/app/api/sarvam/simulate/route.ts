@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { runSimulatedStranger } from '@/lib/sarvam';
 import type { SimulateStrangerRequest } from '@/types';
-import { answerJson, readLabel, readLanguage, readText, readTurns, readUserLanguage } from '../_shared';
+import { answerJson, readLabel, readLanguage, readPersonLines, readText, readTurns, readUserLanguage } from '../_shared';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -21,7 +21,9 @@ export const POST = (req: NextRequest) =>
       localRole: readLabel(body.localRole, 'shopkeeper'),
       userMessage,
       userMessageEnglish: userMessage,
+      userMeaning: readLabel(body.userMeaning, undefined),
       recentTurns: readTurns(body.recentTurns),
+      personLines: readPersonLines(body.personLines),
       sessionId,
     });
   });

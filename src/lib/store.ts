@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { Diary, UserLanguage } from '@/types';
+import { isUserLanguage, READER_LANGUAGES } from '@/lib/i18n/languages';
 import { CURRENT_SCHEMA_VERSION, isUntouchedSample, moveDiaryAcross, type ChatRecord } from '@/lib/storage/sartha';
 
 /*
@@ -38,8 +39,13 @@ const notify = () => listeners.forEach((fn) => fn());
 
 function guessLanguage(): UserLanguage {
   const wanted = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]);
-  const first = wanted.find((l) => /^(hi|en)\b/i.test(l ?? ''));
-  return first && /^hi/i.test(first) ? 'hi-IN' : 'en-IN';
+  // The browser's first language Sartha can be read in: hi, ta, or-IN (Odia) ...; English otherwise.
+  for (const tag of wanted) {
+    const base = (tag ?? '').toLowerCase().split('-')[0];
+    const reader = READER_LANGUAGES.find((l) => l.key === base || l.tag === base);
+    if (reader) return reader.code;
+  }
+  return 'en-IN';
 }
 
 function read<T>(key: string): T | null {
@@ -89,7 +95,7 @@ export function loadState(): AppState {
     diaries: moved,
     activeId,
     profile: {
-      language: profile?.language === 'hi-IN' || profile?.language === 'en-IN' ? profile.language : guessLanguage(),
+      language: isUserLanguage(profile?.language) ? profile.language : guessLanguage(),
       loud: profile?.loud ?? true,
       begun: moved.length > 0 && (profile?.begun ?? true),
     },

@@ -185,9 +185,28 @@ export interface SimulateStrangerRequest {
   userMessageEnglish: string;
   /** Optional alias for free-input user messages in any language/script. */
   userMessage?: string;
+  /**
+   * What `userMessage` means in the reader's language, when the learner tapped a suggested local line.
+   * Context only: the local heard `userMessage`.
+   */
+  userMeaning?: string;
   recentTurns?: Array<{ speaker: string; text: string }>;
   sessionId?: string;
   userLanguage?: UserLanguage;
+  /**
+   * The person's own lines (sound + meaning, with their prices), so the pretend local stays consistent with
+   * them: if their lines say tea is ₹15, the reply says ₹15. When left out, the server uses the starter lines
+   * for the job named in `scenario` / `localRole`.
+   */
+  personLines?: PersonLineHint[];
+}
+
+/** One of the person's lines, as context for the pretend local. */
+export interface PersonLineHint {
+  who: 'you' | 'them';
+  native: string;
+  sound?: string;
+  meaning?: string;
 }
 
 export interface SimulateStrangerResponse {

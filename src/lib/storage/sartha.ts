@@ -19,7 +19,9 @@ import type {
 } from '@/types';
 import { ANYONE, STARTERS, type StarterLine } from '@/lib/content/starters';
 import { CITIES, LANGUAGES, type CityInfo } from '@/lib/content/people';
-import { soundFor } from '@/lib/script';
+import { devanagariSoundFor, soundFor } from '@/lib/script';
+import { BI_KEYS, biKey, firstStoredReader, hasAnyBi, inReaderScript, isUserLanguage, readsDevanagari } from '@/lib/i18n/languages';
+import { pickMeaning } from '@/lib/i18n/meanings';
 import { createCustomDiary, createSeededBengaluruDiary, createSeededDormantChennaiDiary } from './seed';
 
 /*
@@ -36,7 +38,8 @@ export function newId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export const biKey = (user: UserLanguage): keyof Bi => (user === 'hi-IN' ? 'hi' : 'en');
+/** 'ta-IN' -> 'ta': where a reader's text is kept in a Bi. */
+export { biKey };
 
 /** Compares lines by their words alone: no case, spacing or punctuation. */
 export function lineKey(nativeScript: string): string {
@@ -96,6 +99,25 @@ function ensureBiSound(sound: Bi | undefined, nativeScript: string, language: La
   };
 }
 
+/** Each language's text from `first`, else from `second`. Keeps every reader language (non-destructive). */
+function mergeBi(first: Bi, second: Bi): Bi {
+  const out: Bi = {};
+  for (const key of BI_KEYS) {
+    const value = first[key]?.trim() ? first[key] : second[key];
+    if (value?.trim()) out[key] = value;
+  }
+  return out;
+}
+
+/** Every non-blank language of a Bi, trimmed. */
+function trimBi(text: Bi): Bi {
+  const out: Bi = {};
+  for (const key of BI_KEYS) if (text[key]?.trim()) out[key] = text[key]!.trim();
+  return out;
+}
+
+const laterOf = (a?: string, b?: string) => (a && b ? (a >= b ? a : b) : a ?? b);
+
 function strongerSource(a: LineSource, b: LineSource): LineSource {
   const rank: Record<LineSource, number> = { starter: 0, phone: 1, them: 1, self: 2 };
   return rank[b] > rank[a] ? b : a;
@@ -137,15 +159,9 @@ function deduplicateStarterLines(rawLines: Line[], language: LanguageCode): Line
         ...existing,
         personId: personIds[0],
         personIds,
-        meaning: {
-          en: existing.meaning.en || line.meaning.en,
-          hi: existing.meaning.hi || line.meaning.hi,
-        },
-        sound: ensureBiSound(
-          { en: existing.sound.en || line.sound.en, hi: existing.sound.hi || line.sound.hi },
-          existing.nativeScript,
-          language
-        ),
+        meaning: mergeBi(existing.meaning, line.meaning),
+        sound: ensureBiSound(mergeBi(existing.sound, line.sound), existing.nativeScript, language),
+        ...(laterOf(existing.keptAt, line.keptAt) ? { keptAt: laterOf(existing.keptAt, line.keptAt) } : {}),
       });
     }
   }
@@ -278,7 +294,7 @@ export function addStarterLines(
       (typeof item.meaning === 'object' && item.meaning
         ? item.meaning
         : { [langKey]: String(item.meaning ?? '').trim() });
-    const hasMeaning = Boolean(meaningBi.en?.trim() || meaningBi.hi?.trim());
+    const hasMeaning = hasAnyBi(meaningBi);
     if (!key || !hasMeaning) continue;
 
     const tag = (item.situation ?? situation)?.trim() || undefined;
@@ -313,12 +329,9 @@ export function addStarterLines(
         ...existing,
         personId: personIds[0],
         personIds,
-        meaning: {
-          en: existing.meaning.en || meaningBi.en?.trim(),
-          hi: existing.meaning.hi || meaningBi.hi?.trim(),
-        },
+        meaning: mergeBi(existing.meaning, meaningBi),
         sound: ensureBiSound(
-          { en: existing.sound.en || sound.en, hi: existing.sound.hi || sound.hi },
+          mergeBi(existing.sound, sound),
           existing.nativeScript,
           diary.languageCode
         ),
@@ -333,10 +346,7 @@ export function addStarterLines(
         who,
         nativeScript: native,
         sound,
-        meaning: {
-          ...(meaningBi.en?.trim() ? { en: meaningBi.en.trim() } : {}),
-          ...(meaningBi.hi?.trim() ? { hi: meaningBi.hi.trim() } : {}),
-        },
+        meaning: trimBi(meaningBi),
         state: 'not_tried',
         source: 'starter',
         createdAt,
@@ -494,7 +504,7 @@ export function claimLine(
       ? diary.lines!.map((l) => (l.id === lineId ? was : l))
       : diary.lines!.filter((l) => l.id !== lineId),
   };
-  const user: UserLanguage = theirs.meaning.hi && !theirs.meaning.en ? 'hi-IN' : 'en-IN';
+  const user: UserLanguage = firstStoredReader(theirs.meaning);
   const said = recordSaid(
     restored,
     { ...chat, before },
@@ -559,6 +569,7 @@ export function moveChat(diary: Diary, chat: ChatRecord, toPersonId: string): { 
               state: strongest(had.state, line.state),
               meaning: { ...line.meaning, ...had.meaning },
               sound: { ...line.sound, ...had.sound },
+              ...(had.keptAt ?? line.keptAt ? { keptAt: had.keptAt ?? line.keptAt } : {}),
             }
           : l
       );
@@ -659,9 +670,9 @@ export function resolveTurnMeaning(turn: BridgeTurn, user: UserLanguage): string
     .map((s) => s?.trim() ?? '')
     .filter((s) => Boolean(s) && lineKey(s) !== nativeK);
 
-  if (user === 'hi-IN') {
-    const devanagari = candidates.find((s) => /[\u0900-\u097F]/.test(s));
-    if (devanagari) return devanagari;
+  if (user !== 'en-IN') {
+    const own = candidates.find((s) => inReaderScript(s, user));
+    if (own) return own;
     return candidates[0] || turn.englishMeaning?.trim() || '';
   }
   const latin = candidates.find((s) => /[A-Za-z]/.test(s));
@@ -876,7 +887,20 @@ export function keepSpokenLine(
   line: { who: 'you' | 'them'; nativeScript: string; meaning: string | Bi; sound?: string | Bi; situation?: string },
   user: UserLanguage
 ): { diary: Diary; added: number } {
-  return addStarterLines(diary, personId, [line], user, line.situation);
+  const result = addStarterLines(diary, personId, [line], user, line.situation);
+  // Mark it as kept (also when it was already there as a starter line), so "Your <language>" lists it.
+  // Kept is not real talk and records no try.
+  const key = lineKey(line.nativeScript ?? '');
+  if (!key) return result;
+  const at = nowIso();
+  let stamped = false;
+  const lines = (result.diary.lines ?? []).map((l) => {
+    if (stamped || l.deletedAt || l.keptAt || l.who !== line.who || lineKey(l.nativeScript) !== key) return l;
+    if (!effectivePersonIds(l).includes(personId)) return l;
+    stamped = true;
+    return { ...l, keptAt: at };
+  });
+  return stamped ? { ...result, diary: { ...result.diary, lines } } : result;
 }
 
 /* ---- line management (LineSheet) ---- */
@@ -1088,12 +1112,24 @@ export function keepNote(
 
 /* ---- reading a line ---- */
 
+/** The meaning in the reader's language: stored -> the app's own translation of a starter line -> English -> Hindi. */
 export function meaningOf(line: Pick<Line, 'meaning'>, user: UserLanguage): string {
-  return line.meaning[biKey(user)] || line.meaning.en || line.meaning.hi || '';
+  return pickMeaning(line.meaning, user);
 }
 
+/**
+ * How the line sounds, in the reader's script. English and Hindi readers get the stored sound; other
+ * readers get the stored Devanagari sound re-lettered into their script when it can be (Hindi and Marathi
+ * readers see it as is), else one worked out from the native script. Nothing is stored.
+ */
 export function soundOf(line: Pick<Line, 'sound' | 'nativeScript'>, language: LanguageCode, user: UserLanguage): string {
-  return line.sound[biKey(user)] || soundFor(line.nativeScript, language, user);
+  const own = line.sound[biKey(user)]?.trim();
+  if (own) return own;
+  if (user !== 'en-IN' && !readsDevanagari(user) && line.sound.hi?.trim() && language !== 'hi-IN' && language !== 'mr-IN') {
+    return soundFor(line.nativeScript, language, user) || devanagariSoundFor(line.sound.hi, user);
+  }
+  if (readsDevanagari(user) && line.sound.hi?.trim()) return line.sound.hi.trim();
+  return soundFor(line.nativeScript, language, user);
 }
 
 /* ---- moving across from the earlier app & v2 -> v3 upgrade ---- */
@@ -1157,6 +1193,7 @@ function migrateV1ToV2(diary: Diary): Diary {
       sound: { ...line.sound, ...old.sound },
       meaning: { ...line.meaning, ...old.meaning },
       fromId: old.fromId ?? line.fromId,
+      ...(old.keptAt ?? line.keptAt ? { keptAt: old.keptAt ?? line.keptAt } : {}),
       isSimulated: Boolean(old.isSimulated && line.isSimulated) || undefined,
     };
   };
@@ -1355,15 +1392,9 @@ function upgradeV2ToV3(diary: Diary): Diary {
         ...(latestEncounterId ? { encounterId: latestEncounterId } : {}),
         state: strongest(existing.state, line.state),
         source: strongerSource(existing.source, line.source),
-        meaning: {
-          ...(existing.meaning.en || line.meaning.en ? { en: existing.meaning.en || line.meaning.en } : {}),
-          ...(existing.meaning.hi || line.meaning.hi ? { hi: existing.meaning.hi || line.meaning.hi } : {}),
-        },
-        sound: ensureBiSound(
-          { en: existing.sound.en || line.sound.en, hi: existing.sound.hi || line.sound.hi },
-          existing.nativeScript,
-          language
-        ),
+        meaning: mergeBi(existing.meaning, line.meaning),
+        sound: ensureBiSound(mergeBi(existing.sound, line.sound), existing.nativeScript, language),
+        ...(laterOf(existing.keptAt, line.keptAt) ? { keptAt: laterOf(existing.keptAt, line.keptAt) } : {}),
         fromId: existing.fromId ?? line.fromId,
         isSimulated: Boolean(existing.isSimulated && line.isSimulated) || undefined,
         ...(existing.aliases?.length || line.aliases?.length
@@ -1492,7 +1523,7 @@ export function exportBackupJson(input: {
     version: CURRENT_SCHEMA_VERSION,
     exportedAt: input.exportedAt ?? nowIso(),
     profile: {
-      language: input.profile.language === 'hi-IN' ? 'hi-IN' : 'en-IN',
+      language: isUserLanguage(input.profile.language) ? input.profile.language : 'en-IN',
       loud: Boolean(input.profile.loud),
       begun: Boolean(input.profile.begun),
     },
@@ -1686,10 +1717,7 @@ export function importBackupJson(
 
   const rawProfile = obj.profile;
   const profile: BackupProfile = {
-    language:
-      rawProfile?.language === 'hi-IN' || rawProfile?.language === 'en-IN'
-        ? rawProfile.language
-        : (current?.profile.language ?? 'en-IN'),
+    language: isUserLanguage(rawProfile?.language) ? rawProfile.language : (current?.profile.language ?? 'en-IN'),
     loud: typeof rawProfile?.loud === 'boolean' ? rawProfile.loud : (current?.profile.loud ?? true),
     begun: mergedDiaries.length > 0 && (typeof rawProfile?.begun === 'boolean' ? rawProfile.begun : true),
   };
@@ -1710,6 +1738,7 @@ export function importBackupJson(
 
 /* ---- the cities a reader can pick ---- */
 
+/** Every city, except those that speak the reader's own language (a Tamil reader is not offered Chennai). */
 export function citiesFor(user: UserLanguage): CityInfo[] {
-  return user === 'hi-IN' ? CITIES.filter((c) => c.languageCode !== 'hi-IN') : CITIES;
+  return CITIES.filter((c) => c.languageCode !== user);
 }

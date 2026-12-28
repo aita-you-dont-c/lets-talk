@@ -20,6 +20,9 @@ test('first open to home, pretend rehearsal, and first spoken try with no upfron
   await app.phone.getByRole('button', { name: /Chennai/ }).click();
   await expect(app.phone.locator('#home')).toBeVisible();
   expect(asked).toBe(false);
+  // UX fix 1: a fresh city asks one question; "Nobody around?" is the one filled button.
+  await expect(app.phone.locator('#home')).toContainText('Someone in front of you?');
+  await expect(app.phone.locator('#home .btn.main')).toHaveCount(1);
 
   await app.phone.getByRole('button', { name: /Nobody around\?/ }).click();
   await expect(app.theirs).toContainText('Practising with a tea seller');
@@ -65,6 +68,7 @@ test('Start goes straight to the city (either directly or after choosing city on
 test('P3 change language on the first screen; Hindi readers aren’t offered Hindi cities', async ({ app }) => {
   await app.open('/');
   await app.phone.getByRole('button', { name: /You read/ }).click();
+  await app.phone.getByRole('radio', { name: /हिन्दी/ }).click();
   await expect(app.phone).toContainText('शहर से बातें कीजिए');
   await app.button('शुरू कीजिए').click();
   await expect(app.phone).toContainText('बेंगलुरु');
@@ -80,7 +84,9 @@ test('the pretend chat works with no signal', async ({ app }) => {
   await app.page.context().setOffline(true);
   await app.phone.getByRole('button', { name: /Nobody around\?/ }).click();
   await app.phone.locator('.canSay').first().click();
-  await expect(app.theirs.locator('.big')).toContainText('Shall I add sugar?');
+  await expect(app.theirs.locator('.big')).toContainText('sakkare haakla?');
+  await app.button('What did they say?').click();
+  await expect(app.theirs).toContainText('Shall I add sugar?');
   await app.page.context().setOffline(false);
 });
 

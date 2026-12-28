@@ -18,7 +18,7 @@ import { Pretend } from './Pretend';
 import { JustNow } from './JustNow';
 import { Practise } from './Practise';
 import { YourLines } from './YourLines';
-import { NewCity, Place } from './Place';
+import { NewCity, Place, ReaderPicker } from './Place';
 import { About } from './About';
 import { Add } from './Add';
 import { Sign } from './Sign';
@@ -31,12 +31,13 @@ function useScreen(path: Path): { screen: ReactNode; elsewhere?: Path } {
 
   if (name === 'about') return { screen: <About /> };
   if (name === 'place' && a === 'new') return { screen: <NewCity then={b === 'add' ? '' : b} own={c === 'own'} /> };
+  if (name === 'place' && a === 'read') return { screen: <ReaderPicker then={b} /> };
   if (!state.profile.begun || !diary) {
     return name === 'start' ? { screen: <Start /> } : { screen: null, elsewhere: '/start' };
   }
   if (name === 'place') return { screen: <Place /> };
-  // Someone who reads Hindi has nothing to translate in a city that speaks it.
-  if (user === 'hi-IN' && diary.languageCode === 'hi-IN') return { screen: null, elsewhere: '/place/new' };
+  // Someone who reads a city's own language (Hindi in Delhi, Tamil in Chennai) has nothing to translate there.
+  if (diary.languageCode === user) return { screen: null, elsewhere: '/place/new' };
 
   const person = diary.people?.find((p) => p.id === a);
   const here = person && !person.forgottenAt ? person : undefined;

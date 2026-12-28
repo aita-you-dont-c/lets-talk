@@ -1,13 +1,23 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { Line } from '@/types';
+import type { Diary, Line } from '@/types';
+import { lineSkillStatus, saidOnceWaiting } from '@/lib/learn';
 import { backTo } from '@/lib/router';
-import { effectivePersonIds, meaningOf, soundOf, undoDeleteLine } from '@/lib/storage/sartha';
+import { effectivePersonIds, lineKey, meaningOf, soundOf, undoDeleteLine } from '@/lib/storage/sartha';
 import { updateDiary } from '@/lib/store';
 import { everyLine, nameOf, personLabel, theyInSentence, theyOf, yourLanguage } from '@/lib/view';
 import { useCity } from './app-context';
 import { announce, BackButton, DeletedLineUndoBar, LineManageSheet, LineRow, useLayer } from './ui';
+
+/** Nothing real yet: never heard or said in a real chat, and no real try. Practice alone gets a quiet mark. */
+function onlyPractice(diary: Diary, line: Line): boolean {
+  if (line.heardAt || line.heardPersonIds?.length) return false;
+  const keys = new Set([lineKey(line.nativeScript), ...(line.aliases ?? [])]);
+  const tries = (diary.tries ?? []).filter((tr) => tr.lineId === line.id || keys.has(tr.lineKey));
+  if (tries.some((tr) => tr.where === 'real')) return false;
+  return tries.length > 0 || Boolean(line.keptAt);
+}
 
 /** Every line kept in this city, newest first. */
 export function YourLines() {
@@ -89,12 +99,19 @@ export function YourLines() {
                 : sameRole
                   ? t('theySaidThis', pLabel)
                   : `${t('theySaidThis', theySent)} · ${pLabel}`;
+            // Said alone once and waiting for another day reads as progress, not as "to practise".
+            const said = saidOnceWaiting(lineSkillStatus(diary, line, line.who === 'you' ? 'say' : 'catch'))
+              ? t('lineSaidOnce')
+              : '';
+            // "from practice" only says nothing real has happened yet; it is never a failure mark.
+            const mark = onlyPractice(diary, line) ? t('practiceMark') : '';
+            const shownHow = [how, said, mark].filter(Boolean).join(' · ') || undefined;
             return (
               <LineRow
                 key={line.id}
                 line={line}
                 person={person}
-                how={how}
+                how={shownHow}
                 plain
                 onMore={(l) => lineSheet.open(l)}
               />

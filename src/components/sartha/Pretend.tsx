@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Person, SpokenLine } from '@/types';
+import type { Line, Person, PersonLineHint, SpokenLine } from '@/types';
 import { api, precacheLineAudio, speak, type Reason } from '@/lib/api';
 import { stopActiveAudio } from '@/lib/audio';
 import type { StringKey } from '@/lib/i18n/strings';
@@ -20,7 +20,6 @@ import { updateDiary } from '@/lib/store';
 import { jobOf, linesOf, nameOf, pretendOf } from '@/lib/view';
 import { useCity } from './app-context';
 import { Scene } from './Scene';
-import { Reading } from './Talk';
 import { announce, Layer, useLayer } from './ui';
 import { useFit } from './useFit';
 
@@ -75,6 +74,8 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
   const [choices, setChoices] = useState<SpokenLine[]>(initialChoices);
   const [mine, setMine] = useState<SpokenLine | null>(null);
   const [theirs, setTheirs] = useState<SpokenLine | null>(null);
+  /** Their reply is a small listening check: the meaning shows only when asked for. Never a `TryRecord`. */
+  const [meaningShownFor, setMeaningShownFor] = useState<SpokenLine | null>(null);
   const [noSound, setNoSound] = useState<Reason | null>(null);
   const [errorInfo, setErrorInfo] = useState<{
     reason: Reason;
@@ -88,7 +89,7 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
 
   const round = useRef(0);
-  useFit(screen, [stage, choices, mine, theirs, errorInfo, user]);
+  useFit(screen, [stage, choices, mine, theirs, meaningShownFor, errorInfo, user]);
 
   useEffect(() => {
     on.current = true;
@@ -111,15 +112,20 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
     if (!result.ok) await pause();
   };
 
+  /** Lines kept in this chat, so "Kept" shows at once even before saved lines carry `keptAt`. */
+  const [keptHere, setKeptHere] = useState<ReadonlySet<string>>(() => new Set());
   const isLineKept = (who: 'you' | 'them', nativeScript: string): boolean => {
     const k = lineKey(nativeScript);
     if (!k) return true;
+    if (keptHere.has(`${who}:${k}`)) return true;
     return (diary.lines ?? []).some(
       (l) =>
         !l.deletedAt &&
         l.who === who &&
         lineKey(l.nativeScript) === k &&
-        effectivePersonIds(l).includes(person.id)
+        effectivePersonIds(l).includes(person.id) &&
+        // A starter line that merely exists is not "Kept": only a line really saved, heard or tried is.
+        Boolean(l.keptAt || l.heardAt || l.state !== 'not_tried')
     );
   };
 
@@ -138,11 +144,31 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
         user
       ).diary
     );
+    setKeptHere((s) => new Set(s).add(`${who}:${lineKey(line.nativeScript)}`));
     void precacheLineAudio(line.nativeScript, languageCode);
     announce(t('lineKept'));
   };
 
-  const requestCounterpart = async (userMessage: string, fallbackNative?: string) => {
+  /**
+   * The person's own lines as they are now, for the pretend local's prompt, so its items and prices match
+   * lines the learner added or kept. Lines the learner made their own come first; the server keeps 12.
+   */
+  const personLines = (): PersonLineHint[] => {
+    const { starter, heard } = linesOf(diary, person.id);
+    const own = (l: Line) => Boolean(l.keptAt || l.heardAt || l.source !== 'starter');
+    return [...heard, ...starter.filter(own), ...starter.filter((l) => !own(l))].slice(0, 12).map((l) => ({
+      who: l.who,
+      native: l.nativeScript,
+      ...(l.sound?.en ? { sound: l.sound.en } : {}),
+      ...(l.meaning?.en ? { meaning: l.meaning.en } : {}),
+    }));
+  };
+
+  /**
+   * `userMessage` is what the learner said to the local: the local line for a tapped suggestion, or the
+   * free line as typed or spoken. `userMeaning` is that line's meaning, sent only as context.
+   */
+  const requestCounterpart = async (userMessage: string, fallbackNative?: string, userMeaning?: string) => {
     const got = await api.pretend(
       {
         city: diary.city,
@@ -152,8 +178,10 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
         localRole: jobOf(person),
         userMessage,
         userMessageEnglish: userMessage,
+        ...(userMeaning ? { userMeaning } : {}),
         recentTurns: history.current.slice(-6),
         userLanguage: user,
+        personLines: personLines(),
       },
       { onWait: () => undefined }
     );
@@ -197,7 +225,8 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
     setMine(line);
     setChoices([]);
     setStage('saying');
-    const replyPromise = requestCounterpart(line.meaning, line.nativeScript);
+    // The local hears the local line, not its meaning in the reader's language.
+    const replyPromise = requestCounterpart(line.nativeScript, line.nativeScript, line.meaning);
     await say(line.nativeScript);
     if (!on.current) return;
     setStage('thinking');
@@ -216,12 +245,12 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
     }
 
     history.current.push(
-      { speaker: 'user', text: line.meaning },
+      { speaker: 'user', text: line.nativeScript },
       { speaker: 'local', text: got.line.nativeScript }
     );
     setTheirs(got.line);
     setStage('theirs');
-    announce(t('theySaid') + got.line.meaning);
+    announce(t('theySaid') + (got.line.sound || got.line.nativeScript));
     await say(got.line.nativeScript);
     if (!on.current) return;
     const done = round.current >= EXCHANGES;
@@ -309,7 +338,7 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
     );
     setTheirs(got.line);
     setStage('theirs');
-    announce(t('theySaid') + got.line.meaning);
+    announce(t('theySaid') + (got.line.sound || got.line.nativeScript));
     await say(got.line.nativeScript);
     if (!on.current) return;
     setChoices(got.next);
@@ -393,25 +422,44 @@ export function Pretend({ person }: { person: Person; first?: boolean }) {
         </div>
         {theirs && (
           <>
-            <Reading
-              said={{ meaning: theirs.meaning, sound: theirs.sound, native: theirs.nativeScript }}
-              lang={lang}
-              soundLang={soundLang}
-            />
-            {theirs.nativeScript.trim() &&
-              (isLineKept('them', theirs.nativeScript) ? (
-                <span className="soft" style={{ marginTop: 4, fontSize: 16 }}>
-                  {t('lineKept')}
-                </span>
-              ) : (
+            {/* Sound first and large, then their script. The meaning waits behind a quiet link. */}
+            <div className="big heardSound" lang={soundLang}>
+              {theirs.sound || theirs.nativeScript}
+            </div>
+            {theirs.sound && theirs.nativeScript.trim() && theirs.nativeScript !== theirs.sound && (
+              <div className="heardScript" lang={lang}>
+                {theirs.nativeScript}
+              </div>
+            )}
+            {/* First the listening check, then (on its own line, after a hairline) saving the line. */}
+            {meaningShownFor === theirs ? (
+              <p className="gloss heardMeaning" role="status">
+                {t('theyMeant')}
+                {theirs.meaning}
+              </p>
+            ) : (
+              <div className="heardActs">
                 <button
                   type="button"
                   className="link"
-                  onClick={() => handleKeepLine('them', theirs)}
+                  aria-expanded={false}
+                  onClick={() => setMeaningShownFor(theirs)}
                 >
-                  {t('keepLine')}
+                  {t('whatDidTheySay')}
                 </button>
-              ))}
+              </div>
+            )}
+            {theirs.nativeScript.trim() && (
+              <div className="heardKeep">
+                {isLineKept('them', theirs.nativeScript) ? (
+                  <span className="soft kept">{t('lineKept')}</span>
+                ) : (
+                  <button type="button" className="link" onClick={() => handleKeepLine('them', theirs)}>
+                    {t('keepLine')}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

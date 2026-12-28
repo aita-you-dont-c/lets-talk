@@ -21,10 +21,30 @@ import {
   lineSkillStatus,
   personSummary,
   rankTalkSuggestions,
+  saidOnceWaiting,
   suggestAfterTalk,
 } from '@/lib/learn';
 
 describe('general spaced learning engine (src/lib/learn.ts)', () => {
+  it('a line said alone once reads as said once and waiting, not as known, until another IST day', () => {
+    let diary = createCity(CITIES.find((c) => c.languageCode === 'kn-IN')!);
+    const tea = diary.people![0];
+    const line = linesOf(diary, tea.id).starter.find((l) => l.who === 'you')!;
+    const day1 = '2026-12-26T04:00:00.000Z';
+    diary = appendTry(diary, { lineId: line.id, how: 'alone', where: 'practice', at: day1 });
+    const sameDay = lineSkillStatus(diary, line, 'say', Date.parse('2026-12-26T10:00:00.000Z'));
+    expect(sameDay.stage).toBe('getting_there');
+    expect(saidOnceWaiting(sameDay)).toBe(true);
+    // Due again the next day: then it is to practise once more, and the rules are unchanged.
+    const nextDay = lineSkillStatus(diary, line, 'say', Date.parse('2026-12-27T05:00:00.000Z'));
+    expect(nextDay.stage).toBe('getting_there');
+    expect(saidOnceWaiting(nextDay)).toBe(false);
+    // A peek alone never counts as said once.
+    let peeked = createCity(CITIES.find((c) => c.languageCode === 'kn-IN')!);
+    peeked = appendTry(peeked, { lineId: line.id, how: 'peeked', where: 'practice', at: day1 });
+    expect(saidOnceWaiting(lineSkillStatus(peeked, line, 'say', Date.parse('2026-12-26T10:00:00.000Z')))).toBe(false);
+  });
+
   it('buckets calendar days in Asia/Kolkata (IST, UTC+05:30) rather than UTC midnight', () => {
     // 2026-12-27 23:50 IST = 2026-12-27 18:20 UTC
     expect(dayBucket('2026-12-27T18:20:00.000Z')).toBe('2026-12-27');

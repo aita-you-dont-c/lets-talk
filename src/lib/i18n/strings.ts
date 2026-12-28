@@ -1,8 +1,14 @@
-import type { LineState, MasteryStage, UserLanguage } from '@/types';
+import type { BiKey, LineState, MasteryStage, UserLanguage } from '@/types';
+import { BI_KEYS, biKey, readerIndex } from './languages';
+import { PACKS } from './packs';
 
 /*
- * Every word the app itself says, in English and Hindi. The user's language is never assumed.
- * Hindi avoids gendered forms. No Hindi here has been checked by a native reader yet.
+ * Every word the app itself says. English and Hindi are the [en, hi] pairs below; the other nine reader
+ * languages (Kannada, Tamil, Telugu, Marathi, Bengali, Malayalam, Gujarati, Punjabi, Odia) live in
+ * `./lang/<key>.ts`, typed so that every key here must exist there with the same arguments.
+ * The user's language is never assumed. All languages avoid gendered forms.
+ * None of it has been checked by native readers yet: the Hindi and the nine other languages were
+ * written by Claude.
  */
 type Text = string | ((...args: never[]) => string);
 type Entry<T extends Text = Text> = readonly [en: T, hi: T];
@@ -57,7 +63,7 @@ export const STRINGS = {
   saveFailed: ['This phone has no room left, so new lines may not be kept.', 'इस फ़ोन में जगह नहीं बची, इसलिए नए वाक्य शायद सहेजे न जा सकें।'],
 
   // talk
-  hold: ['Hold up', 'दिखाइए'],
+  showThem: ['Show them', 'उन्हें दिखाइए'],
   type: ['Type', 'लिखिए'],
   start1: ['Just start talking', 'बस बोलना शुरू कीजिए'],
   start2: ['Then pause, and it comes across', 'फिर रुकिए, बात पहुँच जाएगी'],
@@ -356,25 +362,83 @@ export const STRINGS = {
   firstDone2: ['For real, lay the phone between you. Their half turns to face them, and you both just talk.', 'असली बातचीत में फ़ोन दोनों के बीच रखिए। उनका हिस्सा उनकी तरफ़ घूम जाता है, और दोनों बस बोलते हैं।'],
   sayOne: ['Say one yourself', 'ख़ुद बोलकर देखिए'],
   goTo: f((city: string) => `Go to ${city}`, (city: string) => `${city} चलिए`),
+
+  // Home, first run and progress (UX fixes 1, 2, 6)
+  firstAsk: ['Someone in front of you?', 'सामने कोई है?'],
+  firstTalk: f((who: string) => `Yes — talk with ${who}`, (who: string) => `हाँ — ${who} से बात कीजिए`),
+  homeCanSay: f((n: number) => `Can say ${n}`, (n: number) => `${n} बोल सकते हैं`),
+  homeCanFollow: f((n: number) => `Can follow ${n}`, (n: number) => `${n} समझ सकते हैं`),
+  homeToPractise: f((n: number) => `${n} to practise`, (n: number) => `${n} का अभ्यास बाकी`),
+  recapTitle: ['Just now, in practice', 'अभी-अभी, अभ्यास में'],
+  recapKept: f((n: number) => (n === 1 ? '1 line kept' : `${n} lines kept`), (n: number) => `${n} वाक्य रखे गए`),
+  recapAlone: f((n: number) => `${n} said on your own`, (n: number) => `${n} बिना देखे बोले गए`),
+  recapPeeked: f((n: number) => `${n} with a peek`, (n: number) => `${n} देखकर बोले गए`),
+  recapMissed: f((n: number) => `${n} to try again`, (n: number) => `${n} फिर से आज़माने हैं`),
+  recapNote: ['Practice doesn’t count as real talk.', 'अभ्यास असली बातचीत में नहीं गिना जाता।'],
+  practiceMark: ['from practice', 'अभ्यास से'],
+  homeSaidOnce: f((n: number) => `${n} said on your own · again tomorrow`, (n: number) => `${n} बिना देखे बोले · कल फिर`),
+  lineSaidOnce: ['Said once · again tomorrow', 'एक बार बोला गया · कल फिर'],
+  railUsage: ['Usage', 'इस्तेमाल'],
+  railSample: [' (sample answers, no credits)', ' (नमूना जवाब, कोई क्रेडिट नहीं)'],
+  railToday: ['Today', 'आज'],
+  railSession: ['This session', 'इस सत्र में'],
+  railOf: f((used: number, cap: number) => `${used} of ${cap}`, (used: number, cap: number) => `${cap} में से ${used}`),
+  railSpeed: ['Half take under / nearly all', 'आधे इससे कम / लगभग सभी'],
+  railCache: ['Answered from cache', 'कैश से जवाब'],
+  railByProduct: ['Calls by product', 'हर प्रोडक्ट की कॉल'],
+  railLatest: ['Latest calls', 'हाल की कॉल'],
+  railCached: ['cache', 'कैश'],
+  railWarning: [' · warning', ' · चेतावनी'],
+  railSpeech: ['Speech to text', 'बोली से लिखाई'],
+  railChat: ['Translation and chat', 'अनुवाद और बातचीत'],
+  railVoice: ['Voice', 'आवाज़'],
+  railTranslations: ['Translations', 'अनुवाद'],
+  railSigns: ['Signs', 'बोर्ड'],
+  readSignHint: ['Can’t read something? Point the camera', 'कुछ पढ़ नहीं पा रहे? कैमरा उस पर कीजिए'],
+
+  // practice chat, Practise and Talk (UX fixes 3–5)
+  whatDidTheySay: ['What did they say?', 'उन्होंने क्या कहा?'],
+  theyMeant: ['They meant: ', 'मतलब: '],
+  recallShort: ['Say it in their language', 'उनकी भाषा में बोलिए'],
+  or: [' or ', ' या '],
 } as const satisfies Record<string, Entry>;
 
 export type StringKey = keyof typeof STRINGS;
 export type StringArgs<K extends StringKey> = (typeof STRINGS)[K][0] extends (...a: infer A) => string ? A : [];
 
+/** A UI string in the reader's language. Falls back to English if a key is ever missing. */
 export function translate<K extends StringKey>(language: UserLanguage, key: K, ...args: StringArgs<K>): string {
-  const value = STRINGS[key][language === 'hi-IN' ? 1 : 0] as string | ((...a: unknown[]) => string);
-  return typeof value === 'function' ? value(...args) : value;
+  const lang = biKey(language);
+  let value: unknown;
+  if (lang === 'hi') value = STRINGS[key]?.[1];
+  else if (lang !== 'en') value = PACKS[lang]?.strings[key];
+  if (value === undefined || value === '') value = STRINGS[key]?.[0];
+  if (typeof value === 'function') return (value as (...a: unknown[]) => string)(...args);
+  return typeof value === 'string' ? value : String(key);
 }
 
-export const LINE_STATES: Record<LineState, readonly [en: string, hi: string]> = {
-  came_through: ['Came through', 'समझ में आया'],
-  keep_trying: ['Keep trying', 'कोशिश जारी'],
-  not_tried: ['Not tried', 'बाकी है'],
+/** Text in all 11 reader languages, ordered as READER_LANGUAGES: index 0 = English, 1 = Hindi. */
+export type Eleven = readonly [en: string, hi: string, kn: string, ta: string, te: string, mr: string, bn: string, ml: string, gu: string, pa: string, od: string];
+
+/** Picks from an 11-tuple (or a legacy [en, hi] pair): reader -> English. */
+export const pickEleven = (values: readonly string[], user: UserLanguage): string => values[readerIndex(user)] || values[0];
+
+const eleven = (en: string, hi: string, pick: (k: BiKey) => string | undefined): Eleven =>
+  BI_KEYS.map((k) => (k === 'en' ? en : k === 'hi' ? hi : pick(k) || en)) as unknown as Eleven;
+
+/** Ordered as READER_LANGUAGES: `[0]` English and `[1]` Hindi stay where the older [en, hi] pairs had them. */
+export const LINE_STATES: Record<LineState, Eleven> = {
+  came_through: eleven('Came through', 'समझ में आया', (k) => PACKS[k]?.lineStates.came_through),
+  keep_trying: eleven('Keep trying', 'कोशिश जारी', (k) => PACKS[k]?.lineStates.keep_trying),
+  not_tried: eleven('Not tried', 'बाकी है', (k) => PACKS[k]?.lineStates.not_tried),
 };
 
-export const MASTERY_STAGES: Record<MasteryStage, readonly [en: string, hi: string]> = {
-  new: ['Not tried', 'बाकी है'],
-  getting_there: ['Getting there', 'सीख रहे हैं'],
-  known: ['Known', 'आता है'],
-  rusty: ['Refresh', 'दोहराइए'],
+export const MASTERY_STAGES: Record<MasteryStage, Eleven> = {
+  new: eleven('Not tried', 'बाकी है', (k) => PACKS[k]?.masteryStages.new),
+  getting_there: eleven('Getting there', 'सीख रहे हैं', (k) => PACKS[k]?.masteryStages.getting_there),
+  known: eleven('Known', 'आता है', (k) => PACKS[k]?.masteryStages.known),
+  rusty: eleven('Refresh', 'दोहराइए', (k) => PACKS[k]?.masteryStages.rusty),
 };
+
+export const lineStateLabel = (state: LineState, user: UserLanguage) => pickEleven(LINE_STATES[state], user);
+export const masteryStageLabel = (stage: MasteryStage, user: UserLanguage) => pickEleven(MASTERY_STAGES[stage], user);

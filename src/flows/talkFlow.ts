@@ -4,6 +4,7 @@ import { inLocalScript } from '@/lib/sarvam/direction';
 import { splitSpeakers } from '@/lib/split-speakers';
 import { wordsOf } from '@/lib/storage/sartha';
 import { resolveSpeakerFromDetectedLanguage } from '@/lib/vadRecorder';
+import { readerOf } from '@/lib/i18n/languages';
 
 /*
  * Pure live-talk turn helpers and 4-tier speaker attribution (`src/flows/talkFlow.ts`).
@@ -25,9 +26,9 @@ export const UNFORCED_SELF_MATCH_THRESHOLD = 0.85;
 const LOCAL_LETTER_SCRIPT: Record<LanguageCode, RegExp> = {
   'kn-IN': /[\u0C80-\u0CFF]/,
   'ta-IN': /[\u0B80-\u0BFF]/,
-  'mr-IN': /[\u0900-\u097F]/,
+  'mr-IN': /[\u0900-\u0963\u0966-\u097F]/,
   'te-IN': /[\u0C00-\u0C7F]/,
-  'hi-IN': /[\u0900-\u097F]/,
+  'hi-IN': /[\u0900-\u0963\u0966-\u097F]/,
   'bn-IN': /[\u0980-\u09FF]/,
   'ml-IN': /[\u0D00-\u0D7F]/,
   'gu-IN': /[\u0A80-\u0AFF]/,
@@ -35,7 +36,9 @@ const LOCAL_LETTER_SCRIPT: Record<LanguageCode, RegExp> = {
   'od-IN': /[\u0B00-\u0B7F]/,
 };
 
-const DEVANAGARI_RE = /[\u0900-\u097F]/;
+/** The reader reads the city's own script (not English). */
+const sharesScript = (user: UserLanguage, city: LanguageCode) =>
+  user !== 'en-IN' && readerOf(user).script === readerOf(city).script;
 const ANY_LETTER_RE = /\p{L}/u;
 
 /** Two readings of one number, formatted as prices when the meaning is a price. */
@@ -135,9 +138,8 @@ function hasDistinctLocalLetters(
   userLanguage: UserLanguage
 ): boolean {
   if (!LOCAL_LETTER_SCRIPT[languageCode].test(transcript)) return false;
-  if (userLanguage === 'hi-IN' && (languageCode === 'mr-IN' || languageCode === 'hi-IN')) {
-    return false;
-  }
+  // A reader who reads the city's script (Hindi reader in Mumbai, Tamil reader in Chennai) writes the same letters.
+  if (sharesScript(userLanguage, languageCode)) return false;
   return true;
 }
 
@@ -282,10 +284,11 @@ export function attributeSpokenTurn(input: AttributeSpokenTurnInput): SpokenAttr
   }
 
   // ---- Priority 4: Honest ambiguity prompt (`"Who said that?"`) ----
+  // Same script, different language (Hindi reader in Mumbai, Marathi reader in Delhi): letters can't tell who spoke.
   const sharedDevanagariAmbiguous =
-    userLanguage === 'hi-IN' &&
-    languageCode === 'mr-IN' &&
-    DEVANAGARI_RE.test(text) &&
+    sharesScript(userLanguage, languageCode) &&
+    userLanguage !== languageCode &&
+    LOCAL_LETTER_SCRIPT[languageCode].test(text) &&
     isUnknownLanguage(detectedLanguageCode);
   const letterlessUnknownAtStart =
     !lastSpeaker &&

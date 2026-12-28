@@ -6,7 +6,7 @@ import { api, isSampleMode, speak, type Result } from '@/lib/api';
 import { stopActiveAudio } from '@/lib/audio';
 import { hasCachedTtsForText, hydrateAudioCacheIndex } from '@/lib/audioCache';
 import { ease, type CurlScript } from '@/lib/curl';
-import { LINE_STATES, MASTERY_STAGES } from '@/lib/i18n/strings';
+import { lineStateLabel, masteryStageLabel } from '@/lib/i18n/strings';
 import { buildPracticeQueue, lineSkillStatus, type PracticeItem, type PracticeQueueMode } from '@/lib/learn';
 import { micState } from '@/lib/mic';
 import { recordLine, type LineRecording } from '@/lib/record';
@@ -357,6 +357,10 @@ function Round({
       case 'headCheck':
         text = t('sayInHead');
         break;
+      case 'recallPrompt':
+        // A few words, not an instruction sentence: the meaning above already says what to say.
+        text = t('recallShort');
+        break;
       case 'micRefused':
         text = t('mic1');
         break;
@@ -576,8 +580,25 @@ function Round({
     <section className="screen" id="practise">
       <div className="top">
         <BackButton to={home}>{homeName}</BackButton>
-        <span className="soft">
-          {session.queue.length > 1 && t('countOf', session.index + 1, session.queue.length)}
+        <span className="skip">
+          <span className="soft">
+            {session.queue.length > 1 && t('countOf', session.index + 1, session.queue.length)}
+          </span>
+          {/* Say it: skipping is quiet, top right. Once it came through, Next is the one filled button. */}
+          {!isCatch && !card.awaitingSelfCheck && !card.through && (
+            <button
+              type="button"
+              className="link"
+              ref={nextButton}
+              disabled={!canLeave}
+              onClick={(e) => {
+                pressed.current = e.currentTarget;
+                next();
+              }}
+            >
+              {nextLabel}
+            </button>
+          )}
         </span>
       </div>
       <h1 className="sr" ref={title} tabIndex={-1}>
@@ -756,7 +777,12 @@ function Round({
             </span>
           </div>
 
-          <div className="fb" role="status" aria-live="polite">
+          {/* The bare "Say it in their language" is only an instruction, so it stays quieter than the meaning. */}
+          <div
+            className={`fb${!asking && !card.awaitingSelfCheck && card.feedback.key === 'recallPrompt' ? ' quiet' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
             {card.awaitingSelfCheck === 'noise' ? (
               <>
                 {card.lastTranscript && (
@@ -827,10 +853,12 @@ function Round({
                 card.outcome === null && card.reveal !== 'full' && !asking && stage === 'idle';
               return (
                 <>
-                  <div className="bar tight">
+                  {/* Peeks are quiet links: the same steps and the same `peeked` logging as before. */}
+                  <div className="peeks">
                     {card.reveal !== 'full' && (
                       <button
-                        className="btn"
+                        type="button"
+                        className="link"
                         disabled={busy}
                         onClick={(e) => {
                           pressed.current = e.currentTarget;
@@ -841,7 +869,8 @@ function Round({
                       </button>
                     )}
                     <button
-                      className="btn"
+                      type="button"
+                      className="link"
                       disabled={busy}
                       onClick={(e) => {
                         pressed.current = e.currentTarget;
@@ -850,43 +879,55 @@ function Round({
                     >
                       {t(slow ? 'slower' : 'hear')}
                     </button>
+                    {card.through && (
+                      <button
+                        type="button"
+                        className="link"
+                        disabled={!listening && stage !== 'idle' && stage !== 'fetching'}
+                        onClick={(e) => {
+                          pressed.current = e.currentTarget;
+                          void say(asking);
+                        }}
+                      >
+                        {t(listening ? 'stop' : card.sayLabel)}
+                      </button>
+                    )}
                   </div>
 
-                  <div className={showSayInHead ? 'bar tight' : 'bar'}>
-                    <button
-                      className={filled('say')}
-                      disabled={!listening && stage !== 'idle' && stage !== 'fetching'}
-                      onClick={(e) => {
-                        pressed.current = e.currentTarget;
-                        void say(asking);
-                      }}
-                    >
-                      {t(listening ? 'stop' : asking ? 'micAllow' : card.sayLabel)}
-                    </button>
-                    <button
-                      className={filled('next')}
-                      ref={nextButton}
-                      disabled={!canLeave}
-                      onClick={(e) => {
-                        pressed.current = e.currentTarget;
-                        next();
-                      }}
-                    >
-                      {nextLabel}
-                    </button>
+                  <div className={`bar one ${showSayInHead ? 'tight' : ''}`}>
+                    {card.through ? (
+                      <button
+                        type="button"
+                        className={filled('next')}
+                        ref={nextButton}
+                        disabled={!canLeave}
+                        onClick={(e) => {
+                          pressed.current = e.currentTarget;
+                          next();
+                        }}
+                      >
+                        {nextLabel}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={filled('say')}
+                        disabled={!listening && stage !== 'idle' && stage !== 'fetching'}
+                        onClick={(e) => {
+                          pressed.current = e.currentTarget;
+                          void say(asking);
+                        }}
+                      >
+                        {t(listening ? 'stop' : asking ? 'micAllow' : card.sayLabel)}
+                      </button>
+                    )}
                   </div>
 
                   {showSayInHead && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        padding: '2px 20px calc(10px + env(safe-area-inset-bottom))',
-                      }}
-                    >
+                    <div className="head">
                       <button
+                        type="button"
                         className="link"
-                        style={{ textAlign: 'center', fontSize: 16, color: 'var(--soft)' }}
                         onClick={() => dispatch({ type: 'HEAD_CHECK_START' })}
                       >
                         {t('sayInHead')}
@@ -926,8 +967,8 @@ function End({
     const status = lineSkillStatus(diary, line, skill);
     const statusLabel =
       status.aloneDays === 0 && status.lastTry?.how === 'missed'
-        ? LINE_STATES.keep_trying[user === 'hi-IN' ? 1 : 0]
-        : MASTERY_STAGES[status.stage][user === 'hi-IN' ? 1 : 0];
+        ? lineStateLabel('keep_trying', user)
+        : masteryStageLabel(status.stage, user);
     return { item, line, statusLabel };
   });
 

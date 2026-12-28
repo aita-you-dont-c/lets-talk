@@ -118,7 +118,8 @@ describe('Routes, for a Hindi reader', () => {
     const line = { ...hindi, speaker: 'user', text: 'नमस्ते' };
     const bad: Array<[Route, object | FormData]> = [
       [bridge, { ...line, languageCode: 'fr-FR' }],
-      [bridge, { ...line, userLanguage: 'ta-IN' }],
+      [bridge, { ...line, userLanguage: 'fr-FR' }],
+      [bridge, { ...line, userLanguage: 'ta' }],
       [bridge, { ...line, text: 'a'.repeat(501) }],
       [bridge, { ...line, text: 42 }],
       [bridge, []],

@@ -145,6 +145,8 @@ export function Add() {
       const names = [
         KINDS[k].name.en,
         KINDS[k].name.hi,
+        // The job's name in the reader's own language (Tamil, Kannada…), as shown on the list.
+        ...(user !== 'en-IN' && user !== 'hi-IN' ? [KINDS[k].name[biKey(user)]] : []),
         KINDS[k].they.en,
         ...(KINDS[k].they.hi && !AMBIGUOUS_THEY_HI.has(KINDS[k].they.hi) ? [KINDS[k].they.hi] : []),
       ];

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Line } from '@/types';
+import type { Diary, Line, TryRecord, UserLanguage } from '@/types';
+import { translate } from '@/lib/i18n/strings';
 import { enforceAfterTalkCap, suggestAfterTalk } from '@/lib/learn';
 import { backTo, go, replace } from '@/lib/router';
 import { soundFor } from '@/lib/script';
@@ -9,10 +10,12 @@ import { keepTurnAsLine, lineKey, moveChat, type ChatRecord } from '@/lib/storag
 import { getState, update } from '@/lib/store';
 import { everyone, personLabel, theyInSentence, theyOf } from '@/lib/view';
 import { useCity } from './app-context';
-import { announce, Choice, Choices, LineRow } from './ui';
+import { announce, Choice, Choices, LineRow, useWhoColumn } from './ui';
 
 export function JustNow({ chat, asking }: { chat: ChatRecord; asking: boolean }) {
   const { diary, user, languageCode, lang, soundLang, t } = useCity();
+  const rows = useRef<HTMLDivElement>(null);
+  useWhoColumn(rows, `${user}|${chat.encounterId}|${diary.lines?.length ?? 0}`);
   const [settled, setSettled] = useState(false);
   const [manuallyKeptIds, setManuallyKeptIds] = useState<string[]>([]);
   const enforcedRef = useRef<string | null>(null);
@@ -98,7 +101,7 @@ export function JustNow({ chat, asking }: { chat: ChatRecord; asking: boolean })
           {t('keepTalking')}
         </button>
       </div>
-      <div className="scroll">
+      <div className="scroll" ref={rows}>
         <h1 className="pt">{personLabel(person, user)}</h1>
         {(lines.length > 0 || unkeptTurns.length > 0) && (
           <p className="sub">
@@ -219,5 +222,59 @@ export function JustNow({ chat, asking }: { chat: ChatRecord; asking: boolean })
         </button>
       </div>
     </section>
+  );
+}
+
+/* ---- what just happened in practice (UX fix 2) ---- */
+
+/**
+ * When a line was kept from a practice chat. Read defensively: the field is added to `Line` by the
+ * storage change reported with UX fix 2 (`keepSpokenLine` stamps it); until then it is simply absent.
+ */
+
+export interface PracticeRecapCounts {
+  kept: number;
+  alone: number;
+  peeked: number;
+  missed: number;
+}
+
+/** Practice since `since` (ISO): lines kept in a practice chat, and how each drilled line last went. Never real talk. */
+export function practiceSince(diary: Diary, since: string): PracticeRecapCounts {
+  const kept = (diary.lines ?? []).filter((l) => {
+    const at = l.keptAt;
+    return !l.deletedAt && Boolean(at) && at! > since;
+  }).length;
+  const last = new Map<string, TryRecord>();
+  for (const tr of diary.tries ?? []) {
+    if (tr.where !== 'practice' || !(tr.at > since)) continue;
+    const key = `${tr.skill}|${tr.lineKey}`;
+    const prev = last.get(key);
+    if (!prev || prev.at <= tr.at) last.set(key, tr);
+  }
+  const hows = [...last.values()].map((tr) => tr.how);
+  return {
+    kept,
+    alone: hows.filter((h) => h === 'alone').length,
+    peeked: hows.filter((h) => h === 'peeked').length,
+    missed: hows.filter((h) => h === 'missed').length,
+  };
+}
+
+/** A short, quiet note of what a practice chat or drill just did. Says it is practice, never real talk (F24). */
+export function PracticeRecap({ counts, user }: { counts: PracticeRecapCounts; user: UserLanguage }) {
+  const parts = [
+    counts.kept ? translate(user, 'recapKept', counts.kept) : '',
+    counts.alone ? translate(user, 'recapAlone', counts.alone) : '',
+    counts.peeked ? translate(user, 'recapPeeked', counts.peeked) : '',
+    counts.missed ? translate(user, 'recapMissed', counts.missed) : '',
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <div className="recap" role="status">
+      <b>{translate(user, 'recapTitle')}</b>
+      <span>{parts.join(' · ')}</span>
+      <span className="soft">{translate(user, 'recapNote')}</span>
+    </div>
   );
 }

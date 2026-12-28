@@ -19,6 +19,7 @@ import {
   translateWithMayura,
 } from './sdk';
 import { shapePrepPhrase, soundBiFor } from './shape';
+import { biKey, hasAnyBi } from '@/lib/i18n/languages';
 import { recordApiCall } from './telemetry';
 
 export async function generatePrepPack(
@@ -157,18 +158,39 @@ export async function generatePrepPack(
             .catch(() => '');
         }
 
-        const meaning = user === 'hi-IN' ? meaningHi : finalEn;
+        // Readers beyond English and Hindi: their own field, else Mayura from the English (or the line).
+        const ownKey = biKey(user);
+        let meaningOwn = '';
+        if (ownKey !== 'en' && ownKey !== 'hi') {
+          const rawOwn = mendMeaning(textOf(phrase.meaningReader), user);
+          meaningOwn = isMeaningFor(rawOwn, user) ? rawOwn : isMeaningFor(fallbackMeaning, user) ? fallbackMeaning : '';
+          if (!meaningOwn) {
+            meaningOwn = await translateWithMayura(
+              client,
+              meaningEn || nativeScript,
+              meaningEn ? 'en-IN' : normalizedReq.languageCode,
+              user,
+              sessionId,
+              recordedCalls
+            )
+              .then((tr) => mendMeaning(tr.translatedText, user))
+              .catch(() => '');
+          }
+        }
+
+        const meaning = ownKey === 'hi' ? meaningHi : ownKey === 'en' ? finalEn : meaningOwn;
         if (!isMeaningFor(meaning, user)) continue;
 
         const meaningBi: Bi = {
           ...(finalEn ? { en: finalEn } : {}),
           ...(meaningHi ? { hi: meaningHi } : {}),
+          ...(meaningOwn ? { [ownKey]: meaningOwn } : {}),
         };
         resolvedItems.push({
           who,
           nativeScript,
           meaning,
-          ...(meaningBi.en || meaningBi.hi ? { meaningBi } : {}),
+          ...(hasAnyBi(meaningBi) ? { meaningBi } : {}),
         });
       }
 

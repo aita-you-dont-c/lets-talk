@@ -1,5 +1,7 @@
 import type {
   ApiCallRecord,
+  PersonKind,
+  PersonLineHint,
   SimulateStrangerRequest,
   SimulateStrangerResponse,
   SpokenLine,
@@ -23,6 +25,36 @@ import {
   translateWithMayura,
 } from './sdk';
 import { shapeSimulate } from './shape';
+import { STARTERS } from '@/lib/content/starters';
+import { KINDS } from '@/lib/content/people';
+
+
+const bareJob = (text: string) => text.toLowerCase().replace(/^(the|an?)\s+/, '').trim();
+
+/**
+ * The person's lines for the pretend local's prompt: the ones the app sent, else the starter lines for the
+ * job named in the request ("tea seller" / "The tea stall"), with sounds in Latin and meanings for the reader.
+ */
+export function personLinesFor(req: SimulateStrangerRequest): PersonLineHint[] | undefined {
+  if (req.personLines?.length) return req.personLines.slice(0, 12);
+  const role = bareJob(req.localRole ?? '');
+  const scene = bareJob(req.scenario ?? '');
+  const kind = (Object.keys(KINDS) as PersonKind[]).find((k) => {
+    const text = KINDS[k];
+    return (
+      (role && bareJob(text.pretend.en ?? '') === role) ||
+      (scene && bareJob(text.name.en ?? '') === scene)
+    );
+  });
+  const starter = kind && STARTERS[req.languageCode]?.find((p) => p.kind === kind);
+  if (!starter) return undefined;
+  return starter.lines.slice(0, 12).map((line) => ({
+    who: line.who,
+    native: line.native,
+    sound: line.sound.en,
+    meaning: line.meaning.en,
+  }));
+}
 
 export async function runSimulatedStranger(
   req: SimulateStrangerRequest
@@ -35,6 +67,7 @@ export async function runSimulatedStranger(
     ...req,
     userMessage,
     userMessageEnglish: userMessage,
+    personLines: personLinesFor(req),
   };
 
   if (isMockMode()) {
@@ -81,7 +114,9 @@ export async function runSimulatedStranger(
       }
 
       // The local must answer in the local script, never echo the user's own line back.
-      const echoed = isEchoingUserMessage([userMessage, lastSaid], meaning);
+      const echoed =
+        isEchoingUserMessage([userMessage, req.userMeaning ?? '', lastSaid].filter(Boolean), meaning) ||
+        nativeScript.trim() === userMessage;
       if (!usable || !isMeaningFor(meaning, user) || echoed) {
         continue;
       }

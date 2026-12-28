@@ -1,11 +1,13 @@
-import type { LanguageCode, PersonKind } from '@/types/diary';
+import type { Bi, LanguageCode, PersonKind } from '@/types/diary';
+import { PACKS } from '@/lib/i18n/packs';
 
 export interface StarterLine {
   who: 'you' | 'them';
   native: string;
-  /** en = Latin letters, hi = Devanagari. A final short a that is spoken is written ा. */
+  /** en = Latin letters, hi = Devanagari. A final short a that is spoken is written ा. Other readers' scripts are derived. */
   sound: { en: string; hi: string };
-  meaning: { en: string; hi: string };
+  /** In all 11 reader languages (the nine beyond en/hi come from `src/lib/i18n/lang/*`). */
+  meaning: Bi & { en: string; hi: string };
 }
 
 export interface StarterPerson {
@@ -15,7 +17,7 @@ export interface StarterPerson {
 
 type Meaning = readonly [en: string, hi: string];
 
-const MEANINGS = {
+export const STARTER_MEANINGS = {
   tea: ['One tea, please', 'एक चाय दीजिए'],
   sugar: ['Shall I add sugar?', 'चीनी डालूँ?'],
   aLittle: ['Add a little', 'थोड़ी डालिए'],
@@ -48,7 +50,18 @@ const MEANINGS = {
   thanks: ['Thank you', 'धन्यवाद'],
 } satisfies Record<string, Meaning>;
 
+const MEANINGS = STARTER_MEANINGS;
 type MeaningKey = keyof typeof MEANINGS;
+
+/** One starter meaning in every reader language. Not yet checked by native readers. */
+function meaningIn(key: MeaningKey): Bi & { en: string; hi: string } {
+  const out: Bi & { en: string; hi: string } = { en: MEANINGS[key][0], hi: MEANINGS[key][1] };
+  for (const [lang, pack] of Object.entries(PACKS)) {
+    const text = pack?.meanings[key];
+    if (text) out[lang as keyof Bi] = text;
+  }
+  return out;
+}
 
 const line =
   (who: StarterLine['who']) =>
@@ -56,7 +69,7 @@ const line =
     who,
     native,
     sound: { en, hi },
-    meaning: { en: MEANINGS[key][0], hi: MEANINGS[key][1] },
+    meaning: meaningIn(key),
   });
 
 const you = line('you');

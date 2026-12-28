@@ -1,6 +1,6 @@
 import type { LanguageCode, UserLanguage } from '@/types';
 
-/* How a line in an Indian script sounds, written for someone who reads English or Hindi.
+/* How a line in an Indian script sounds, written for someone who reads English, Hindi or any other Indian script.
    Easy to say comes first: no diacritics, and nothing a scholar would sign off.
 
    Every Indic block in Unicode is laid out like Devanagari, so a word becomes Devanagari letters by
@@ -24,6 +24,8 @@ interface Vowel {
   inherent?: boolean;
   /** Written but not said. */
   silent?: boolean;
+  /** Short e or o, which Kannada, Tamil, Telugu and Malayalam write apart from the long one. */
+  short?: boolean;
 }
 
 interface Nasal {
@@ -60,6 +62,11 @@ const VOWEL_SIGNS: Record<number, VowelKey> = {
   0x3e: 'aa', 0x3f: 'i', 0x40: 'ii', 0x41: 'u', 0x42: 'uu', 0x43: 'ri', 0x45: 'ae',
   0x46: 'e', 0x47: 'e', 0x48: 'ai', 0x49: 'oo', 0x4a: 'o', 0x4b: 'o', 0x4c: 'au', 0x57: 'au',
 };
+/** Offsets of the short e and o, letters and signs. Their keys above are the long vowel's. */
+const SHORT_VOWELS = new Set([0x0e, 0x12, 0x46, 0x4a]);
+/** Devanagari's short e and o (ऎ ऒ ॆ ॊ), used only on the way to a script that has them. */
+const DEV_SHORT_LETTER: Partial<Record<VowelKey, string>> = { e: '\u090e', o: '\u0912' };
+const DEV_SHORT_SIGN: Partial<Record<VowelKey, string>> = { e: '\u0946', o: '\u094a' };
 const MALAYALAM_CHILLU: Record<number, string> = {
   0x7a: 'ण', 0x7b: 'न', 0x7c: 'र', 0x7d: 'ल', 0x7e: 'ळ', 0x7f: 'क',
 };
@@ -181,10 +188,10 @@ function read(word: string, base: number, lang: LanguageCode): Sound[] {
 
     const last = out[out.length - 1];
     if (VOWEL_LETTERS[at]) {
-      out.push({ kind: 'v', key: VOWEL_LETTERS[at] });
+      out.push({ kind: 'v', key: VOWEL_LETTERS[at], ...(SHORT_VOWELS.has(at) && { short: true }) });
     } else if (VOWEL_SIGNS[at]) {
       if (isV(last) && last.inherent) out.pop();
-      out.push({ kind: 'v', key: VOWEL_SIGNS[at] });
+      out.push({ kind: 'v', key: VOWEL_SIGNS[at], ...(SHORT_VOWELS.has(at) && { short: true }) });
     } else if (at === 0x4d) {
       if (isV(last) && last.inherent) out.pop();
     } else if (at === 0x01) {
@@ -457,22 +464,42 @@ function latinVowel(key: VowelKey, last: boolean, nasalEnd: boolean, prev: Sound
 /** Letters Hindi readers do not know. */
 const PLAIN: Record<string, string> = { ऩ: 'न', ऱ: 'र', ऴ: 'ळ' };
 
-function writeDevanagari(sounds: Sound[], lang: LanguageCode): string {
+/**
+ * Devanagari for a reader. `hindi`: as a Hindi reader reads it (a last bare consonant is said without "a").
+ * `full`: every unsaid "a" is marked with a virama and a said one is left bare, as readers of southern
+ * scripts and Odia read; `nasal` also writes a nasal as the letter it sounds like (Tamil and Malayalam).
+ */
+type Mode = 'hindi' | 'full' | 'nasal';
+const NASAL_BEFORE: Array<[string, string]> = [['कखगघ', 'ङ'], ['चछजझ', 'ञ'], ['टठडढ', 'ण'], ['तथदध', 'न']];
+
+function writeDevanagari(sounds: Sound[], lang: LanguageCode, mode: Mode = 'hindi'): string {
   const southernEnd = !DROPS_A.has(lang);
+  const full = mode !== 'hindi';
   let out = '';
   sounds.forEach((sound, i) => {
     const next = sounds[i + 1];
     const prev = sounds[i - 1];
     if (sound.kind === 'h') out += 'ः';
-    else if (sound.kind === 'n') out += !next && SOUTHERN.has(lang) ? (sound.light ? '' : 'म') : sound.light ? 'ँ' : 'ं';
+    else if (sound.kind === 'n' && mode === 'nasal') {
+      if (!next && SOUTHERN.has(lang) && sound.light) return;
+      const before = isC(next) ? next.dev[0] : '';
+      out += (NASAL_BEFORE.find(([group]) => group.includes(before))?.[1] ?? 'म') + '्';
+    } else if (sound.kind === 'n') out += !next && SOUTHERN.has(lang) ? (sound.light ? '' : full ? 'म्' : 'म') : sound.light ? 'ँ' : 'ं';
     else if (isC(sound)) out += (PLAIN[sound.dev] ?? sound.dev) + (isC(next) ? '्' : '');
-    else if (sound.silent) return;
+    else if (sound.silent) out += full && isC(prev) ? '्' : '';
     // A Hindi reader drops a last bare "a", so one that is said has to be written.
-    else if (sound.inherent && sound.key === 'a' && !next && southernEnd) out += isC(prev) ? 'ा' : 'आ';
+    else if (sound.inherent && sound.key === 'a' && !next && southernEnd && !full) out += isC(prev) ? 'ा' : 'आ';
+    // Only readers of southern scripts get the short e and o; Hindi readers keep the long letter.
+    else if (full && sound.short && DEV_SHORT_SIGN[sound.key]) out += isC(prev) ? DEV_SHORT_SIGN[sound.key] : DEV_SHORT_LETTER[sound.key];
     else out += isC(prev) ? DEV_SIGN[sound.key] : DEV_LETTER[sound.key];
   });
+  // A consonant left bare at the end (Malayalam chillu, Bengali endings) is unsaid "a" for a full reader.
+  if (full && isC(sounds[sounds.length - 1])) out += '्';
   return out.normalize('NFC');
 }
+
+/** A Hindi-convention spelling (stored words, loanwords) for a full reader: a last bare consonant gets a virama. */
+const fullOf = (dev: string) => (/[\u0915-\u0939\u0958-\u095f]\u093c?$/.test(dev) ? `${dev}्` : dev);
 
 const loanKey = (latin: string) =>
   latin
@@ -482,23 +509,25 @@ const loanKey = (latin: string) =>
     .replace(/oo/g, 'u')
     .replace(/([a-z])\1/g, '$1');
 
-/** One run of a single script: [Latin, Devanagari]. */
-function sayWord(word: string, lang: LanguageCode | undefined): [string, string] {
+/** One run of a single script: [Latin, Devanagari for Hindi readers, full Devanagari, full with nasal letters]. */
+type Said = [latin: string, dev: string, full: string, nasal: string];
+
+function sayWord(word: string, lang: LanguageCode | undefined): Said {
   const block = blockOf(word[0]);
-  if (!block) return [word, word];
+  if (!block) return [word, word, word, word];
   const spoken: LanguageCode = block.lang === 'hi-IN' && lang === 'mr-IN' ? 'mr-IN' : block.lang;
 
   const joined = word.replace(/\u200c/g, '');
   const known = WORDS[spoken]?.[joined.replace(/\u200d/g, '')];
-  if (known) return [...known];
+  if (known) return [known[0], known[1], fullOf(known[1]), fullOf(known[1])];
 
   // A joiner before an ending marks the join in "Majestic-ge".
   const cut = word.lastIndexOf('\u200c');
   if (cut > 0) {
-    const [ending, endingDev] = sayWord(word.slice(cut + 1), lang);
-    if (ENDINGS.test(ending)) {
-      const [stem, stemDev] = sayWord(word.slice(0, cut), lang);
-      return [`${stem}-${ending}`, `${stemDev}-${endingDev}`];
+    const ending = sayWord(word.slice(cut + 1), lang);
+    if (ENDINGS.test(ending[0])) {
+      const stem = sayWord(word.slice(0, cut), lang);
+      return stem.map((part, i) => `${part}-${ending[i]}`) as Said;
     }
   }
 
@@ -509,11 +538,16 @@ function sayWord(word: string, lang: LanguageCode | undefined): [string, string]
   // English t is written with a retroflex letter, so ती ("she") is not tea.
   // Up north काफ़ी is "enough"; coffee has its own vowel there.
   const isLoan = loan && (!loan[0].includes('t') || /[टड]/.test(dev)) && (loan[0] !== 'coffee' || !/काफ/.test(dev) || SOUTHERN.has(spoken));
-  if (isLoan) return [...loan];
-  return [PLACES.test(latin) ? latin[0].toUpperCase() + latin.slice(1) : latin, dev];
+  if (isLoan) return [loan[0], loan[1], fullOf(loan[1]), fullOf(loan[1])];
+  return [
+    PLACES.test(latin) ? latin[0].toUpperCase() + latin.slice(1) : latin,
+    dev,
+    writeDevanagari(sounds, spoken, 'full'),
+    writeDevanagari(sounds, spoken, 'nasal'),
+  ];
 }
 
-function sayLine(native: string, lang: LanguageCode | undefined, as: 0 | 1): string {
+function sayLine(native: string, lang: LanguageCode | undefined, as: 0 | 1 | 2 | 3): string {
   const text = native
     .normalize('NFC')
     .replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/g, latinDigit);
@@ -544,8 +578,124 @@ export function toDevanagari(native: string, lang?: LanguageCode): string {
   return sayLine(native, lang, 1);
 }
 
-/** How a line sounds, in the script this user reads. Hindi and Marathi lines need no help in Hindi. */
+const SCRIPT_BASE: Record<string, number> = {
+  Beng: 0x0980, Guru: 0x0a00, Gujr: 0x0a80, Orya: 0x0b00, Taml: 0x0b80, Telu: 0x0c00, Knda: 0x0c80, Mlym: 0x0d00,
+};
+
+/** Devanagari letters a script lacks, by Devanagari offset, written as that script's nearest letters. */
+function fillGaps(script: string): Record<number, string> {
+  const base = SCRIPT_BASE[script];
+  const ch = (...offsets: number[]) => offsets.map((o) => String.fromCodePoint(base + o)).join('');
+  const gaps: Record<number, string> = {
+    0x0d: ch(0x0f), 0x11: ch(0x13), 0x45: ch(0x47), 0x49: ch(0x4b), // ऍ ऑ ॅ ॉ -> e, o
+  };
+  // Scripts with no short e or o write them long: ऎ ऒ ॆ ॊ -> ए ओ े ो.
+  if (!SHORT_EO_SCRIPTS.has(script)) Object.assign(gaps, { 0x0e: ch(0x0f), 0x12: ch(0x13), 0x46: ch(0x47), 0x4a: ch(0x4b) });
+  if (script === 'Taml') {
+    Object.assign(gaps, {
+      0x16: ch(0x15), 0x17: ch(0x15), 0x18: ch(0x15), // kh g gh -> க
+      0x1b: ch(0x1a), 0x1d: ch(0x1c), // chh -> ச, jh -> ஜ
+      0x20: ch(0x1f), 0x21: ch(0x1f), 0x22: ch(0x1f), // ṭh ḍ ḍh -> ட
+      0x25: ch(0x24), 0x26: ch(0x24), 0x27: ch(0x24), // th d dh -> த
+      0x2b: ch(0x2a), 0x2c: ch(0x2a), 0x2d: ch(0x2a), // ph b bh -> ப
+      0x0b: ch(0x30, 0x41), 0x43: ch(0x4d, 0x30, 0x41), // ऋ -> ரு
+      0x02: ch(0x2e, 0x4d), 0x01: ch(0x2e, 0x4d), 0x03: '', // anusvara -> ம்
+    });
+  }
+  if (script === 'Beng') Object.assign(gaps, { 0x35: ch(0x2c), 0x33: ch(0x32), 0x2f: ch(0x5f) }); // v -> ব, ḷ -> ল, y -> য়
+  if (script === 'Orya') Object.assign(gaps, { 0x35: ch(0x71), 0x2f: ch(0x5f) }); // v -> ୱ, y -> ୟ
+  if (script === 'Guru') Object.assign(gaps, { 0x37: ch(0x36), 0x0b: ch(0x30, 0x3f), 0x43: ch(0x4d, 0x30, 0x3f) }); // ष -> ਸ਼, ऋ -> ਰਿ
+  if (script === 'Taml' || script === 'Mlym' || script === 'Knda') Object.assign(gaps, { 0x01: script === 'Taml' ? ch(0x2e, 0x4d) : ch(0x02) });
+  return gaps;
+}
+
+const SHORT_EO_SCRIPTS = new Set(['Taml', 'Telu', 'Knda', 'Mlym']);
+
+const GAPS = new Map<string, Record<number, string>>();
+
+/** Devanagari that the sound engine wrote, in another Indic script, letter by letter (< 1 ms). Other text is kept. */
+export function devanagariTo(text: string, script: string): string {
+  const base = SCRIPT_BASE[script];
+  if (!base) return text;
+  let gaps = GAPS.get(script);
+  if (!gaps) {
+    gaps = fillGaps(script);
+    GAPS.set(script, gaps);
+  }
+  const nuktaOk = script === 'Beng' || script === 'Guru' || script === 'Gujr' || script === 'Orya';
+  // Tamil and Malayalam write a nasal as the letter it sounds like: कटिंग -> கடிங்க்.
+  const source =
+    script === 'Taml' || script === 'Mlym'
+      ? text.replace(/[ंँ](?=([क-ह]))/g, (_, next: string) => `${NASAL_BEFORE.find(([group]) => group.includes(next))?.[1] ?? 'म'}्`)
+      : text;
+  let out = '';
+  for (const char of source.normalize('NFD')) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 0x0900 || code > 0x097f) {
+      out += char;
+      continue;
+    }
+    const at = code - 0x0900;
+    if (at === 0x3c) {
+      if (nuktaOk) out += String.fromCodePoint(base + 0x3c);
+      continue;
+    }
+    if (at === 0x64 || at === 0x65) {
+      out += char; // danda is shared
+      continue;
+    }
+    // After a virama, Bengali writes y with its plain letter (দ্যা), not য়.
+    if (script === 'Beng' && at === 0x2f && out.endsWith(String.fromCodePoint(base + 0x4d))) {
+      out += String.fromCodePoint(base + 0x2f);
+      continue;
+    }
+    if (at in gaps) {
+      out += gaps[at];
+      continue;
+    }
+    out += String.fromCodePoint(base + at);
+  }
+  if (script === 'Taml') {
+    // Tamil writes n inside and at the end of a word with ன, and ந only at the start.
+    out = out.replace(/([\u0b80-\u0bff])ந/g, '$1ன');
+  }
+  if (script === 'Guru') {
+    // Punjabi doubles a letter with addak: ਸੱਕਰੇ, not ਸਕ੍ਕਰੇ.
+    out = out.replace(/([\u0a15-\u0a39])\u0a4d\1/g, '\u0a71$1');
+  }
+  return out.normalize('NFC');
+}
+
+const FULL_READERS = new Set(['Taml', 'Mlym', 'Knda', 'Telu', 'Orya']);
+
+const READER_SCRIPT: Partial<Record<UserLanguage, string>> = {
+  'kn-IN': 'Knda', 'ta-IN': 'Taml', 'te-IN': 'Telu', 'bn-IN': 'Beng', 'ml-IN': 'Mlym', 'gu-IN': 'Gujr', 'pa-IN': 'Guru', 'od-IN': 'Orya',
+};
+
+/** Each language's own script; Hindi and Marathi share Devanagari. */
+const LINE_SCRIPT: Record<LanguageCode, string> = {
+  'hi-IN': 'Deva', 'mr-IN': 'Deva', 'kn-IN': 'Knda', 'ta-IN': 'Taml', 'te-IN': 'Telu', 'bn-IN': 'Beng',
+  'ml-IN': 'Mlym', 'gu-IN': 'Gujr', 'pa-IN': 'Guru', 'od-IN': 'Orya',
+};
+
+/** Sound already written in Devanagari (a stored `sound.hi`), in this reader's script. */
+export function devanagariSoundFor(devanagari: string, user: UserLanguage): string {
+  if (user === 'en-IN') return devanagari;
+  const script = READER_SCRIPT[user];
+  return script ? devanagariTo(devanagari, script) : devanagari;
+}
+
+/**
+ * How a line sounds, in the script this user reads: English readers get Latin letters, Hindi and Marathi
+ * readers Devanagari, and every other reader their own script (a Tamil reader sees ಒಂದು ಟೀ as ஓந்து டீ).
+ * A line already in the reader's own script needs no help.
+ */
 export function soundFor(native: string, lang: LanguageCode, user: UserLanguage): string {
   if (user === 'en-IN') return toLatin(native, lang);
-  return lang === 'hi-IN' || lang === 'mr-IN' ? native.trim() : toDevanagari(native, lang);
+  const readerScript = READER_SCRIPT[user] ?? 'Deva';
+  if (LINE_SCRIPT[lang] === readerScript) return native.trim();
+  if (readerScript === 'Deva') return lang === 'hi-IN' || lang === 'mr-IN' ? native.trim() : toDevanagari(native, lang);
+  // Readers who say a bare letter with its "a" (south, Odia) need every unsaid "a" marked.
+  const as = readerScript === 'Taml' || readerScript === 'Mlym' ? 3 : FULL_READERS.has(readerScript) ? 2 : 1;
+  return devanagariTo(sayLine(native, lang, as), readerScript);
 }

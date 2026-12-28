@@ -1,5 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import type { Diary, PersonKind } from '../src/types';
+import type { Diary, PersonKind, UserLanguage } from '../src/types';
 import { CITIES } from '../src/lib/content/people';
 import { addPerson, createCity, effectivePersonIds, recordSaid, recordTry, type ChatRecord } from '../src/lib/storage/sartha';
 import { BASE } from '../src/lib/router';
@@ -47,7 +47,7 @@ export const withPerson = (diary: Diary, label: string) => addPerson(diary, { ki
 
 interface OpenOptions {
   diaries?: Diary[];
-  language?: 'en-IN' | 'hi-IN';
+  language?: UserLanguage;
   loud?: boolean;
   begun?: boolean;
   /** heard: Chrome's stand-in voice. refused: the browser says no. ask: not asked yet. */
@@ -130,7 +130,7 @@ export class Sartha {
 
   /** Says a typed line to them. */
   async type(text: string) {
-    await this.button('Type').click();
+    await this.phone.getByRole('button', { name: /^Type( instead)?$/ }).first().click();
     await this.phone.getByRole('textbox').fill(text);
     await this.phone.getByRole('textbox').press('Enter');
     await expect(this.phone.getByRole('dialog')).toHaveCount(0);
