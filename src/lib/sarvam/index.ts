@@ -54,30 +54,37 @@ export {
 
 export {
   buildBridgePrompts,
-  buildPracticeCoachPrompts,
   buildPrepPackPrompts,
   buildSignDigestPrompts,
   buildSimulateStrangerPrompts,
   containsIndicScript,
   isEchoingUserMessage,
   normalizeForCompare,
+  parseModelJson,
   parseStructuredJson,
-  sanitizeCityNoteCategory,
   sanitizePrepCategory,
   sanitizeSignDocumentType,
 } from './prompts';
 
 export { generateMockWavBase64 } from './mock';
 
+export { unsureNumbers } from './numbers';
+
+export { soundBiFor } from './shape';
+
 export {
+  createSdkClient,
   evaluatePractice,
   generatePrepPack,
+  missingApiKeyError,
   runBridgeTurn,
   runSimulatedStranger,
+  runSoundLine,
   SarvamGatewayError,
   scanStreetDocument,
   synthesizeSpeech,
   transcribeSpeech,
+  type CreateSdkClientOptions,
   type ScanStreetDocumentInput,
   type TranscribeSpeechInput,
 } from './client';

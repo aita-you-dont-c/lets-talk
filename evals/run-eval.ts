@@ -1,79 +1,70 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { LanguageCode, PrepCategory } from '@/types';
+import type { LanguageCode, PrepCategory, UserLanguage } from '@/types';
 import { resetCaches } from '@/lib/sarvam/cache';
 import {
   evaluatePractice,
   generatePrepPack,
   runBridgeTurn,
+  runSimulatedStranger,
+  runSoundLine,
+  scanStreetDocument,
   synthesizeSpeech,
+  transcribeSpeech,
 } from '@/lib/sarvam/client';
+import { inLocalScript, isMeaningFor } from '@/lib/sarvam/direction';
 import { setRuntimeMockModeOverride } from '@/lib/sarvam/env';
 import {
   getGuardrailStatus,
   GuardrailError,
   resetGuardrails,
 } from '@/lib/sarvam/guardrails';
+import { soundLinesAgree } from '@/lib/sarvam/align';
+import { numbersIn, wordForOne } from '@/lib/sarvam/numbers';
+import { soundFor } from '@/lib/script';
 
 const MAX_LIVE_CALLS = 15;
-const EVAL_SESSION_ID = 'setu-golden-eval-session';
+const EVAL_SESSION_ID = 'golden-eval-session';
 
 interface GoldenAssertions {
-  expectNonEmptyNative?: boolean;
-  expectNonEmptyRomanized?: boolean;
-  expectNonEmptyTranslated?: boolean;
-  expectNonEmptyFeedback?: boolean;
-  expectMinPoliteness?: number;
-  expectMinMastery?: number;
+  expectCameThrough?: boolean;
+  expectTip?: boolean;
+  /** A number that must reach the reader unchanged. */
+  expectNumber?: string;
+  expectSound?: string;
+  /** Words the meaning must have, as a pattern. */
+  expectMeaning?: string;
   expectMinPhrases?: number;
   verifyTtsAudio?: boolean;
   maxLatencyMs: number;
 }
 
-interface GoldenBridgeCase {
+interface GoldenBase<Type extends string, Input> {
   id: string;
   city: string;
   languageName: string;
   languageCode: LanguageCode;
-  type: 'bridge';
-  input: {
-    diaryId: string;
-    speaker: 'user' | 'local';
-    text: string;
-    scenario?: string;
-  };
+  /** Defaults to English. */
+  userLanguage?: UserLanguage;
+  /** Needs something a live run does not have, such as a photo. */
+  sampleOnly?: boolean;
+  /** Checks the real models' judgement, which sample answers can't show. */
+  liveOnly?: boolean;
+  /** Which live run it belongs to. Each run stays within MAX_LIVE_CALLS. */
+  live?: string;
+  type: Type;
+  input: Input;
   assertions: GoldenAssertions;
 }
 
-interface GoldenPracticeCase {
-  id: string;
-  city: string;
-  languageName: string;
-  languageCode: LanguageCode;
-  type: 'practice';
-  input: {
-    targetNative: string;
-    targetRomanized: string;
-    targetEnglish: string;
-    spokenTranscript: string;
-  };
-  assertions: GoldenAssertions;
-}
-
-interface GoldenPrepCase {
-  id: string;
-  city: string;
-  languageName: string;
-  languageCode: LanguageCode;
-  type: 'prep';
-  input: {
-    topic: string;
-    category: PrepCategory;
-  };
-  assertions: GoldenAssertions;
-}
-
-type GoldenCase = GoldenBridgeCase | GoldenPracticeCase | GoldenPrepCase;
+type GoldenCase =
+  | GoldenBase<'bridge', { diaryId: string; speaker: 'user' | 'local'; text: string; scenario?: string }>
+  | GoldenBase<'practice', { targetNative: string; targetRomanized: string; targetEnglish: string; spokenTranscript: string }>
+  | GoldenBase<'prep', { topic: string; category: PrepCategory }>
+  | GoldenBase<'simulate', { scenario: string; localRole: string; text: string }>
+  | GoldenBase<'sound', { text: string }>
+  | GoldenBase<'roundtrip', { text: string }>
+  | GoldenBase<'scan', Record<string, never>>;
 
 interface CaseResult {
   id: string;
@@ -83,7 +74,12 @@ interface CaseResult {
   passed: boolean;
   skippedDueToCap: boolean;
   latencyMs: number;
+  /** Right or wrong. */
   errors: string[];
+  /** Slower than it should be, which is a different problem from being wrong. */
+  slow: boolean;
+  /** What came back, for a person to read. */
+  answer: string;
 }
 
 function percentile(values: number[], p: number): number {
@@ -110,162 +106,120 @@ async function runSingleCase(golden: GoldenCase, isLive: boolean): Promise<CaseR
   const errors: string[] = [];
   const start = Date.now();
   let reportedLatency = 0;
+  let slow = false;
+  let answer = '';
+  const { assertions } = golden;
+  const reader = golden.userLanguage ?? 'en-IN';
+  const common = {
+    city: golden.city,
+    languageName: golden.languageName,
+    languageCode: golden.languageCode,
+    userLanguage: reader,
+    sessionId: EVAL_SESSION_ID,
+  };
+  const check = (ok: boolean, message: string) => {
+    if (!ok) errors.push(message);
+  };
+  const checkLine = (line: { nativeScript: string; sound: string; meaning: string }) => {
+    check(inLocalScript(line.nativeScript, golden.languageCode), `Not in the local script: ${line.nativeScript}`);
+    check(isMeaningFor(line.meaning, reader), `Meaning is not for this reader: ${line.meaning}`);
+    check(
+      line.sound.trim() !== '' && !(reader === 'hi-IN' ? /[\u0980-\u0D7F]/ : /[\u0900-\u0D7F]/).test(line.sound),
+      `Sound is not in the reader's script: ${line.sound}`
+    );
+  };
 
   try {
-    if (golden.type === 'bridge') {
-      const res = await runBridgeTurn({
-        diaryId: golden.input.diaryId,
-        city: golden.city,
-        languageName: golden.languageName,
-        languageCode: golden.languageCode,
-        speaker: golden.input.speaker,
-        text: golden.input.text,
-        scenario: golden.input.scenario,
-        sessionId: EVAL_SESSION_ID,
-      });
-      reportedLatency = res.latencyMs || Date.now() - start;
-
-      if (golden.assertions.expectNonEmptyNative && !res.nativeScript.trim()) {
-        errors.push('Expected non-empty nativeScript');
-      }
-      if (golden.assertions.expectNonEmptyRomanized && !res.romanized.trim()) {
-        errors.push('Expected non-empty romanized');
-      }
-      if (golden.assertions.expectNonEmptyTranslated && !res.translatedText.trim()) {
-        errors.push('Expected non-empty translatedText');
-      }
-      if (!res.setuIntermediaryNote.trim()) {
-        errors.push('Expected non-empty setuIntermediaryNote');
-      }
-
-      const normalizedPoliteness = res.politenessScore / 100;
-      if (
-        !Number.isFinite(normalizedPoliteness) ||
-        normalizedPoliteness < 0 ||
-        normalizedPoliteness > 1
-      ) {
-        errors.push(`politenessScore out of [0, 100] range: ${res.politenessScore}`);
-      } else if (
-        golden.assertions.expectMinPoliteness !== undefined &&
-        normalizedPoliteness < golden.assertions.expectMinPoliteness
-      ) {
-        errors.push(
-          `Normalized politeness (${normalizedPoliteness.toFixed(2)}) < min (${golden.assertions.expectMinPoliteness})`
-        );
-      }
-
-      if (reportedLatency > golden.assertions.maxLatencyMs) {
-        errors.push(
-          `Latency ${reportedLatency}ms exceeded ${golden.assertions.maxLatencyMs}ms`
-        );
-      }
-    } else if (golden.type === 'practice') {
-      const res = await evaluatePractice({
-        city: golden.city,
-        languageName: golden.languageName,
-        languageCode: golden.languageCode,
-        targetNative: golden.input.targetNative,
-        targetRomanized: golden.input.targetRomanized,
-        targetEnglish: golden.input.targetEnglish,
-        spokenTranscript: golden.input.spokenTranscript,
-        sessionId: EVAL_SESSION_ID,
-      });
-      reportedLatency = res.latencyMs || Date.now() - start;
-
-      if (golden.assertions.expectNonEmptyFeedback && !res.feedbackTip.trim()) {
-        errors.push('Expected non-empty feedbackTip');
-      }
-      if (
-        !Number.isFinite(res.masteryProbability) ||
-        res.masteryProbability < 0 ||
-        res.masteryProbability > 1
-      ) {
-        errors.push(`masteryProbability out of [0, 1]: ${res.masteryProbability}`);
-      } else if (
-        golden.assertions.expectMinMastery !== undefined &&
-        res.masteryProbability < golden.assertions.expectMinMastery
-      ) {
-        errors.push(
-          `masteryProbability (${res.masteryProbability}) < min (${golden.assertions.expectMinMastery})`
-        );
-      }
-
-      if (
-        !Number.isFinite(res.politenessProbability) ||
-        res.politenessProbability < 0 ||
-        res.politenessProbability > 1
-      ) {
-        errors.push(
-          `politenessProbability out of [0, 1]: ${res.politenessProbability}`
-        );
-      } else if (
-        golden.assertions.expectMinPoliteness !== undefined &&
-        res.politenessProbability < golden.assertions.expectMinPoliteness
-      ) {
-        errors.push(
-          `politenessProbability (${res.politenessProbability}) < min (${golden.assertions.expectMinPoliteness})`
-        );
-      }
-
-      if (reportedLatency > golden.assertions.maxLatencyMs) {
-        errors.push(
-          `Latency ${reportedLatency}ms exceeded ${golden.assertions.maxLatencyMs}ms`
-        );
-      }
-    } else if (golden.type === 'prep') {
-      const prep = await generatePrepPack({
-        city: golden.city,
-        languageName: golden.languageName,
-        languageCode: golden.languageCode,
-        topic: golden.input.topic,
-        category: golden.input.category,
-        sessionId: EVAL_SESSION_ID,
-      });
-      reportedLatency = prep.latencyMs || Date.now() - start;
-
-      const minPhrases = golden.assertions.expectMinPhrases ?? 1;
-      if (!Array.isArray(prep.phrases) || prep.phrases.length < minPhrases) {
-        errors.push(
-          `Expected >= ${minPhrases} prep phrases, got ${prep.phrases?.length ?? 0}`
-        );
-      } else {
-        const first = prep.phrases[0];
-        if (golden.assertions.expectNonEmptyNative && !first.nativeScript.trim()) {
-          errors.push('First prep phrase missing nativeScript');
-        }
-        if (golden.assertions.expectNonEmptyRomanized && !first.romanized.trim()) {
-          errors.push('First prep phrase missing romanized');
-        }
-        if (!first.english.trim()) {
-          errors.push('First prep phrase missing english');
-        }
-
-        if (golden.assertions.verifyTtsAudio) {
-          const currentLiveCalls = getGuardrailStatus(EVAL_SESSION_ID).dailyCallsUsed;
-          if (!isLive || currentLiveCalls < MAX_LIVE_CALLS) {
-            const tts = await synthesizeSpeech({
-              text: first.nativeScript,
-              languageCode: golden.languageCode,
-              pace: 0.75,
-              mode: 'live',
-              sessionId: EVAL_SESSION_ID,
-            });
-            if (!tts.audioBase64 || !isValidWavBase64(tts.audioBase64)) {
-              errors.push('Expected valid non-empty base64 WAV audio from TTS');
-            }
-            if (tts.mimeType !== 'audio/wav') {
-              errors.push(`Unexpected TTS mimeType: ${tts.mimeType}`);
-            }
+    switch (golden.type) {
+      case 'bridge': {
+        const res = await runBridgeTurn({ ...common, ...golden.input, sound: 'later' });
+        reportedLatency = res.latencyMs;
+        answer = `${res.nativeScript} | ${res.romanized} | ${res.meaning}`;
+        checkLine({ ...res, sound: res.romanized });
+        check(res.unsureNumbers.length === 0, `Numbers changed: ${res.unsureNumbers.join(' / ')}`);
+        if (assertions.expectTip !== undefined) check(res.isTip === assertions.expectTip, `isTip was ${res.isTip}`);
+        if (assertions.expectNumber) {
+          for (const line of [res.meaning, res.nativeScript]) {
+            const { digits, words } = numbersIn(line);
+            check(digits.includes(assertions.expectNumber) || words.includes(Number(assertions.expectNumber)), `Lost the number: ${line}`);
           }
         }
+        if (assertions.expectMeaning) check(new RegExp(assertions.expectMeaning, 'i').test(res.meaning), `Lost the meaning: ${res.meaning}`);
+        break;
       }
-
-      if (reportedLatency > golden.assertions.maxLatencyMs) {
-        errors.push(
-          `Latency ${reportedLatency}ms exceeded ${golden.assertions.maxLatencyMs}ms`
-        );
+      case 'simulate': {
+        const { text, ...where } = golden.input;
+        const res = await runSimulatedStranger({ ...common, ...where, userMessageEnglish: text });
+        reportedLatency = res.latencyMs;
+        answer = [res.localNativeScript, res.meaning, ...res.suggestedReplies.map((line) => `${line.nativeScript} (${line.meaning})`)].join(' | ');
+        [{ ...res, nativeScript: res.localNativeScript }, ...res.suggestedReplies].forEach(checkLine);
+        check(res.suggestedReplies.length >= 1 && res.suggestedReplies.length <= 2, 'Expected one or two replies');
+        break;
+      }
+      case 'sound': {
+        const res = await runSoundLine({ ...common, text: golden.input.text });
+        reportedLatency = res.latencyMs;
+        answer = res.sound;
+        checkLine({ nativeScript: golden.input.text, sound: res.sound, meaning: reader === 'hi-IN' ? 'हाँ' : 'Yes' });
+        // Live, Sarvam's own spelling may win.
+        if (!isLive) check(res.sound === assertions.expectSound, `Sound was ${res.sound}`);
+        break;
+      }
+      case 'scan': {
+        const res = await scanStreetDocument({ ...common, fileBuffer: Buffer.alloc(64), mimeType: 'image/png' });
+        reportedLatency = res.latencyMs;
+        res.items.forEach(checkLine);
+        check(isMeaningFor(res.headline, reader), `Headline is not for this reader: ${res.headline}`);
+        break;
+      }
+      case 'roundtrip': {
+        // Our voice says it, and our ears must hear the same words, in the right language, unprompted.
+        const voice = await synthesizeSpeech({ ...common, text: golden.input.text, mode: 'live' });
+        check(isValidWavBase64(voice.audioBase64), 'Expected WAV audio');
+        const heard = await transcribeSpeech({
+          audioBuffer: Buffer.from(voice.audioBase64, 'base64'),
+          mimeType: 'audio/wav',
+          languageCode: 'unknown',
+          sessionId: EVAL_SESSION_ID,
+        });
+        reportedLatency = Math.max(voice.latencyMs, heard.latencyMs);
+        answer = `${golden.input.text} -> ${heard.transcript} [${heard.languageCode}] voice ${voice.latencyMs}ms, ears ${heard.latencyMs}ms`;
+        check(heard.languageCode === golden.languageCode, `Heard as ${heard.languageCode}`);
+        const [said, got] = [golden.input.text, wordForOne(heard.transcript, golden.languageCode)].map((line) => soundFor(line, golden.languageCode, 'en-IN'));
+        check(soundLinesAgree(said, got), `Said "${said}", heard "${got}"`);
+        break;
+      }
+      case 'practice': {
+        const res = await evaluatePractice({ ...common, ...golden.input });
+        reportedLatency = res.latencyMs;
+        answer = `${golden.input.spokenTranscript} for ${golden.input.targetNative}: ${res.masteryProbability}`;
+        check(res.cameThrough === assertions.expectCameThrough, `cameThrough was ${res.cameThrough}`);
+        check(res.parts.length > 0 && res.parts.every((part) => part.hit) === res.cameThrough, 'Words contradict the decision');
+        break;
+      }
+      case 'prep': {
+        const prep = await generatePrepPack({ ...common, ...golden.input });
+        reportedLatency = prep.latencyMs;
+        const least = assertions.expectMinPhrases ?? 1;
+        check(prep.phrases.length >= least, `Expected at least ${least} lines, got ${prep.phrases.length}`);
+        answer = prep.phrases.map((line) => `${line.nativeScript} (${line.meaning})`).join(' | ');
+        prep.phrases.forEach(checkLine);
+        const callsLeft = !isLive || getGuardrailStatus(EVAL_SESSION_ID).dailyCallsUsed < MAX_LIVE_CALLS;
+        if (assertions.verifyTtsAudio && prep.phrases[0] && callsLeft) {
+          const tts = await synthesizeSpeech({
+            text: prep.phrases[0].nativeScript,
+            languageCode: golden.languageCode,
+            pace: 0.75,
+            mode: 'live',
+            sessionId: EVAL_SESSION_ID,
+          });
+          check(isValidWavBase64(tts.audioBase64) && tts.mimeType === 'audio/wav', 'Expected WAV audio');
+        }
+        break;
       }
     }
+    reportedLatency ||= Date.now() - start;
+    slow = reportedLatency > assertions.maxLatencyMs;
   } catch (err) {
     if (err instanceof GuardrailError && isLive) {
       return {
@@ -276,6 +230,8 @@ async function runSingleCase(golden: GoldenCase, isLive: boolean): Promise<CaseR
         passed: false,
         skippedDueToCap: true,
         latencyMs: Date.now() - start,
+        slow: false,
+        answer: '',
         errors: [`Stopped at live safety cap (${err.code}): ${err.message}`],
       };
     }
@@ -290,6 +246,8 @@ async function runSingleCase(golden: GoldenCase, isLive: boolean): Promise<CaseR
     passed: errors.length === 0,
     skippedDueToCap: false,
     latencyMs: reportedLatency || Date.now() - start,
+    slow,
+    answer,
     errors,
   };
 }
@@ -297,6 +255,9 @@ async function runSingleCase(golden: GoldenCase, isLive: boolean): Promise<CaseR
 async function main(): Promise<void> {
   const args = new Set(process.argv.slice(2));
   const isLive = args.has('--live');
+  // One run, one group: npm run eval -- --live --group=say
+  const group = [...args].find((arg) => arg.startsWith('--group='))?.slice(8) ?? 'core';
+
 
   resetGuardrails();
   resetCaches();
@@ -310,9 +271,16 @@ async function main(): Promise<void> {
     setRuntimeMockModeOverride(true);
   }
 
+  // Repeats one case, to see if the model answers it the same way each time: --only=<id> --times=3
+  const option = (name: string) => [...args].find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const only = option('only');
+  const times = Math.min(MAX_LIVE_CALLS, Number(option('times')) || 1);
+
   const casesPath = path.resolve(__dirname, 'golden-cases.json');
   const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as GoldenCase[];
-  const casesToRun = isLive ? allCases.slice(0, MAX_LIVE_CALLS) : allCases;
+  const casesToRun = only
+    ? allCases.filter((c) => c.id === only && (isLive ? !c.sampleOnly : !c.liveOnly)).flatMap((c) => Array<GoldenCase>(times).fill(c))
+    : isLive ? allCases.filter((c) => c.live === group) : allCases.filter((c) => !c.liveOnly);
 
   const results: CaseResult[] = [];
   let stoppedEarly = false;
@@ -339,8 +307,8 @@ async function main(): Promise<void> {
   const p50 = percentile(latencies, 50);
   const p95 = percentile(latencies, 95);
 
-  console.log("\n=== Let's Talk Golden Eval Report ===");
-  console.log(`Mode           : ${isLive ? 'LIVE (capped)' : 'MOCK / SCHEMA (0 credits)'}`);
+  console.log('\n=== Sartha Golden Eval Report ===');
+  console.log(`Mode           : ${isLive ? `LIVE (capped), group ${group}` : 'MOCK / SCHEMA (0 credits)'}`);
   console.log(`Cases Loaded   : ${allCases.length}`);
   console.log(`Cases Evaluated: ${results.length}${stoppedEarly ? ` (stopped at MAX_LIVE_CALLS=${MAX_LIVE_CALLS})` : ''}`);
   console.log(`Passed         : ${passedCount}`);
@@ -350,17 +318,20 @@ async function main(): Promise<void> {
   console.log('-------------------------------------');
 
   for (const r of results) {
-    const badge = r.passed ? 'PASS' : 'FAIL';
+    const badge = `${r.passed ? 'PASS' : 'FAIL'}${r.slow ? ' SLOW' : ''}`;
     console.log(
       `[${badge}] ${r.id} (${r.type}, ${r.city} / ${r.languageCode}) — ${r.latencyMs}ms`
     );
+    if (isLive) console.log(`       ${r.answer}`);
     for (const err of r.errors) {
       console.log(`       -> ${err}`);
     }
   }
   console.log('=====================================\n');
 
-  if (failedCount > 0 || results.length === 0) {
+  // Slow counts as a failure in sample mode, where nothing outside this code can cause it.
+  const slowCount = results.filter((r) => r.slow).length;
+  if (failedCount > 0 || results.length === 0 || stoppedEarly || (!isLive && slowCount > 0)) {
     process.exitCode = 1;
   } else {
     process.exitCode = 0;

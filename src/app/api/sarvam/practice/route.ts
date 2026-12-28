@@ -1,75 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server';
-import {
-  evaluatePractice,
-  getGuardrailStatus,
-  GuardrailError,
-  SarvamGatewayError,
-} from '@/lib/sarvam';
+import type { NextRequest } from 'next/server';
+import { evaluatePractice } from '@/lib/sarvam';
 import type { PracticeEvalRequest } from '@/types';
+import { answerJson, BadRequest, readLabel, readLanguage, readText, readUserLanguage } from '../_shared';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-function resolveSessionId(req: NextRequest, bodySessionId?: string): string {
-  return (
-    bodySessionId?.trim() ||
-    req.headers.get('x-session-id')?.trim() ||
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip')?.trim() ||
-    'anonymous-local'
-  );
-}
+const optionalLine = (value: unknown) => (value ? readText(value, '') : '');
 
-export async function POST(req: NextRequest) {
-  let sessionId = resolveSessionId(req);
-  try {
-    const body = (await req.json()) as Partial<PracticeEvalRequest>;
-    sessionId = resolveSessionId(req, body.sessionId);
-
-    if (!body.spokenTranscript || !body.spokenTranscript.trim()) {
-      return NextResponse.json(
-        { error: 'Please provide the spoken transcript to evaluate.' },
-        { status: 400 }
-      );
+export const POST = (req: NextRequest) =>
+  answerJson<PracticeEvalRequest>(req, async (body, sessionId) => {
+    const mode = body.mode === 'street' ? 'street' : 'line';
+    const spokenTranscript = readText(body.spokenTranscript, 'Please provide the spoken transcript to evaluate.');
+    const targetNative = optionalLine(body.targetNative);
+    const targetRomanized = optionalLine(body.targetRomanized);
+    if (mode === 'line' && !targetNative && !targetRomanized) {
+      throw new BadRequest('Please provide the line being practised.');
     }
-
-    const payload: PracticeEvalRequest = {
-      city: body.city ?? 'Bengaluru',
-      languageName: body.languageName ?? 'Kannada',
-      languageCode: body.languageCode ?? 'kn-IN',
-      targetNative: body.targetNative ?? '',
-      targetRomanized: body.targetRomanized ?? '',
-      targetEnglish: body.targetEnglish ?? '',
-      spokenTranscript: body.spokenTranscript.trim(),
+    return evaluatePractice({
+      city: readLabel(body.city, 'Bengaluru'),
+      languageName: readLabel(body.languageName, 'Kannada'),
+      languageCode: readLanguage(body.languageCode),
+      userLanguage: readUserLanguage(body.userLanguage),
+      mode,
+      targetNative,
+      targetRomanized,
+      targetEnglish: optionalLine(body.targetEnglish),
+      targetMeaning: optionalLine(body.targetMeaning) || undefined,
+      spokenTranscript,
       sessionId,
-    };
-
-    const result = await evaluatePractice(payload);
-    return NextResponse.json(result);
-  } catch (err) {
-    if (err instanceof GuardrailError) {
-      return NextResponse.json(
-        {
-          error: err.message,
-          code: err.code,
-          guardrailStatus: getGuardrailStatus(sessionId),
-        },
-        { status: err.status }
-      );
-    }
-    if (err instanceof SarvamGatewayError) {
-      return NextResponse.json(
-        {
-          error: err.message,
-          requestId: err.requestId,
-          guardrailStatus: getGuardrailStatus(sessionId),
-        },
-        { status: err.status }
-      );
-    }
-    return NextResponse.json(
-      { error: 'Unexpected error evaluating practice attempt.' },
-      { status: 500 }
-    );
-  }
-}
+    });
+  }, 'leisure_practice_completed');

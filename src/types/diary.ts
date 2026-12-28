@@ -10,6 +10,105 @@ export type LanguageCode =
   | 'pa-IN'
   | 'od-IN';
 
+/** Languages the interface, meanings and sound lines can be written in. */
+export type UserLanguage = 'en-IN' | 'hi-IN';
+
+/** The same words in each interface language. A missing one falls back to the other. */
+export interface Bi {
+  en?: string;
+  hi?: string;
+}
+
+/** A job, never a name. `other` is one the user typed, such as "Barber". */
+export type PersonKind =
+  | 'tea'
+  | 'auto'
+  | 'guard'
+  | 'veg'
+  | 'landlord'
+  | 'food'
+  | 'chemist'
+  | 'metro'
+  | 'neighbour'
+  | 'hotel'
+  | 'shop'
+  | 'anyone'
+  | 'other';
+
+export interface Person {
+  id: string;
+  kind: PersonKind;
+  /** The job in the user's words, only when kind is `other`. */
+  label?: string;
+  /** Where, in the user's words. Optional. */
+  place?: string;
+  createdAt: string;
+  lastTalkedAt?: string;
+  /** Forgotten people leave home, but their lines stay in "Your lines". */
+  forgottenAt?: string;
+}
+
+/** Replaces scores. */
+export type LineState = 'came_through' | 'keep_trying' | 'not_tried';
+
+/** How a line got here: you said it, the phone said it for you, they said it, or it was suggested. */
+export type LineSource = 'self' | 'phone' | 'them' | 'starter';
+
+export type SkillKind = 'say' | 'catch';
+export type TryHow = 'alone' | 'peeked' | 'missed';
+export type TryWhere = 'practice' | 'real';
+
+/** Append-only learning event. Never mutated; mastery & scheduling are derived purely from tries. */
+export interface TryRecord {
+  id: string;
+  /** Canonical lineKey(nativeScript) within this diary's languageCode, so shared lines ("eshtu?") unify across people. */
+  lineKey: string;
+  lineId: string;
+  skill: SkillKind;
+  how: TryHow;
+  where: TryWhere;
+  at: string; // ISO timestamp
+  /** Optional encounter turn ID when recorded in live Talk, allowing clean retraction on speaker swap. */
+  turnId?: string;
+  /** True when spoken aloud and understood (`#0A2BD6` blue); false for silent mental self-check. */
+  earnedBlue?: boolean;
+}
+
+/** Derived (never authoritative in storage; `Line.state` kept updated as a legacy mirror for old readers). */
+export type MasteryStage = 'new' | 'getting_there' | 'known' | 'rusty';
+
+export interface Line {
+  id: string;
+  personId: string;
+  /** All people in this city linked to this line. Defaults to `[personId]` when omitted. */
+  personIds?: string[];
+  /** People with whom this line has actually been said or heard in a real chat. */
+  heardPersonIds?: string[];
+  /** Whose line it is. `you` lines use recall-first spoken practice; `them` lines use Catch-it listening practice. */
+  who: 'you' | 'them';
+  nativeScript: string;
+  /** en = Latin letters, hi = Devanagari. */
+  sound: Bi;
+  meaning: Bi;
+  state: LineState;
+  source: LineSource;
+  /** Set once the line was really said or heard. Starter lines have none. */
+  heardAt?: string;
+  /** When it was last practised. */
+  triedAt?: string;
+  encounterId?: string;
+  createdAt: string;
+  /** The saved item this line was moved from, so a second migration adds nothing. */
+  fromId?: string;
+  isSimulated?: boolean;
+  /** Soft-delete timestamp supporting 1-tap Undo and preventing auto-re-seeding. */
+  deletedAt?: string;
+  /** Optional short topic tag when created via custom situation prep. */
+  situation?: string;
+  /** Previous lineKey(nativeScript) keys preserved when fixing wording/meaning so TryRecord history stays linked. */
+  aliases?: string[];
+}
+
 export type DiaryMode = 'prep' | 'bridge' | 'leisure';
 
 export type PrepCategory =
@@ -50,8 +149,14 @@ export interface BridgeTurn {
   feedbackReason?: string;
   capturedCount?: number;
   superseded?: boolean;
+  /** Two readings of a number that was never settled. */
+  unsure?: string[];
   codeMixDetected?: boolean;
   isCachedChip?: boolean;
+  /** Whether speaker attribution was automatic or explicitly corrected by the user. */
+  whoSetBy?: 'app' | 'user';
+  /** True when the learner spoke the local language themselves during Talk. */
+  selfSpokenLocal?: boolean;
 }
 
 export interface VocabItem {
@@ -80,6 +185,9 @@ export interface CityNote {
   sourceEncounterId?: string;
   createdAt: string;
   isSimulated?: boolean;
+  /** Who told you, or the sign you read it on. */
+  personId?: string;
+  from?: 'person' | 'sign';
 }
 
 export interface Encounter {
@@ -94,9 +202,10 @@ export interface Encounter {
   turns: BridgeTurn[];
   capturedVocabIds: string[];
   capturedNoteIds: string[];
+  personId?: string;
 }
 
-export type PracticeVerdict = 'mastered' | 'close' | 'keep_practicing';
+export type PracticeVerdict = 'mastered' | 'uncertain' | 'close' | 'keep_practicing';
 
 export interface PracticeAttempt {
   id: string;
@@ -131,6 +240,15 @@ export interface Diary {
   vocab: VocabItem[];
   cityNotes: CityNote[];
   practiceAttempts: PracticeAttempt[];
+  /** Added by Sartha. Absent on diaries saved by the earlier app until they are moved across. */
+  people?: Person[];
+  lines?: Line[];
+  /** Words, in the local script, that have come through at least once. */
+  knownWords?: string[];
+  /** Append-only learning event log for spaced progression in v3. */
+  tries?: TryRecord[];
+  /** Schema version marker (3 = deduplicated personIds + append-only tries). */
+  schemaVersion?: number;
 }
 
 export interface CityPreset {

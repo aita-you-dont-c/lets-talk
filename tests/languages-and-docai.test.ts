@@ -1,20 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LanguageCode } from '@/types';
-import {
-  CITY_PRESETS,
-  addCityNoteToDiary,
-  addVocabItemToDiary,
-  createDiaryFromPreset,
-  createSeededBengaluruDiary,
-} from '@/lib/storage';
-import {
-  getBcp47Lang,
-  getCrossCityHonorificCue,
-  getHelperIntroPhrase,
-  getIndicClass,
-  getNativeScriptBadge,
-  getUniversalRescues,
-} from '@/lib/uiHelpers';
+import { CITY_PRESETS } from '@/lib/storage/seed';
 import {
   GuardrailError,
   MAX_DOCUMENT_BYTES,
@@ -39,44 +25,6 @@ const ALL_TEN_LANGUAGES: LanguageCode[] = [
   'pa-IN',
   'od-IN',
 ];
-
-describe('All 10 Indian languages coverage', () => {
-  it('provides 1-tap city presets for all 10 Indian languages including Punjabi and Odia', () => {
-    const presetLangs = new Set(CITY_PRESETS.map((p) => p.languageCode));
-    expect(CITY_PRESETS.length).toBeGreaterThanOrEqual(10);
-
-    for (const code of ALL_TEN_LANGUAGES) {
-      expect(presetLangs.has(code)).toBe(true);
-      const preset = CITY_PRESETS.find((p) => p.languageCode === code)!;
-      expect(preset.starterPhrases.length).toBeGreaterThanOrEqual(6);
-      expect(preset.starterCityNotes.length).toBeGreaterThanOrEqual(2);
-      expect(preset.simulatedScenarios.length).toBeGreaterThanOrEqual(2);
-
-      const diary = createDiaryFromPreset(preset);
-      expect(getCrossCityHonorificCue(diary)).toBeTruthy();
-      expect(getBcp47Lang(code)).not.toBe('en');
-      expect(getNativeScriptBadge(code)).not.toBe(code);
-      expect(getIndicClass(code)).toContain('font-indic');
-    }
-  });
-
-  it('provides native-script rescue chips and helper intros for all 10 Indian languages', () => {
-    for (const code of ALL_TEN_LANGUAGES) {
-      const rescues = getUniversalRescues(code);
-      expect(rescues).toHaveLength(3);
-      for (const chip of rescues) {
-        // Must not fall back to plain English placeholder
-        expect(chip.nativeScript).not.toBe('One moment, please');
-        expect(chip.nativeScript).not.toBe('Slower, please');
-        expect(chip.nativeScript).not.toBe('How much?');
-      }
-
-      const intro = getHelperIntroPhrase(code);
-      expect(intro.nativeScript).not.toContain('this helper translates aloud');
-      expect(intro.romanized.length).toBeGreaterThan(5);
-    }
-  });
-});
 
 describe('Document AI (Sarvam Vision) street sign & menu scanner', () => {
   beforeEach(() => {
@@ -112,8 +60,9 @@ describe('Document AI (Sarvam Vision) street sign & menu scanner', () => {
       });
 
       expect(result.mocked).toBe(true);
-      expect(result.headlineEnglish.length).toBeGreaterThan(10);
-      expect(result.navigationTip.length).toBeGreaterThan(10);
+      expect(result.headline.length).toBeGreaterThan(5);
+      expect(result.headlineEnglish).toBe(result.headline);
+      expect(result.navigationTip).toBe('');
       expect(result.items.length).toBeGreaterThanOrEqual(3);
       expect(result.suggestedCityNote?.title.length).toBeGreaterThan(3);
     }
@@ -121,41 +70,5 @@ describe('Document AI (Sarvam Vision) street sign & menu scanner', () => {
     const snap = getTelemetrySnapshot('unit-test-session');
     expect(snap.productCounts.document_ai).toBe(10);
     expect(snap.guardrails.dailyCallsUsed).toBe(0);
-  });
-
-  it('saves city notes and spoken phrases from a scanned sign without creating duplicates', () => {
-    const diary = createSeededBengaluruDiary();
-    const firstNote = addCityNoteToDiary(diary, {
-      title: 'Darshini token-first ordering',
-      content: 'Pay at cash counter first and hand the token slip to the kitchen window.',
-      category: 'food',
-    });
-    expect(firstNote.added).toBe(true);
-    expect(firstNote.diary.cityNotes).toHaveLength(diary.cityNotes.length + 1);
-
-    const dupNote = addCityNoteToDiary(firstNote.diary, {
-      title: 'Darshini token-first ordering',
-      content: 'Duplicate entry',
-      category: 'food',
-    });
-    expect(dupNote.added).toBe(false);
-
-    const firstVocab = addVocabItemToDiary(firstNote.diary, {
-      nativeScript: 'ಮಸಾಲೆ ದೋಸೆ',
-      romanized: 'Masaale Dose',
-      english: 'Masala Dosa (₹60)',
-      context: 'Scanned Menu / Rate Board (Bengaluru)',
-      culturalNote: 'Crispy spiced potato crepe',
-    });
-    expect(firstVocab.added).toBe(true);
-    expect(firstVocab.diary.vocab).toHaveLength(diary.vocab.length + 1);
-
-    const dupVocab = addVocabItemToDiary(firstVocab.diary, {
-      nativeScript: 'ಮಸಾಲೆ ದೋಸೆ',
-      romanized: 'Masaale Dose',
-      english: 'Masala Dosa',
-      context: 'Duplicate',
-    });
-    expect(dupVocab.added).toBe(false);
   });
 });

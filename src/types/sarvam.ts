@@ -1,4 +1,11 @@
-import type { CityNoteCategory, LanguageCode, PracticeVerdict, PrepCategory } from './diary';
+import type {
+  Bi,
+  CityNoteCategory,
+  LanguageCode,
+  PracticeVerdict,
+  PrepCategory,
+  UserLanguage,
+} from './diary';
 
 export type SarvamProduct =
   | 'sarvam_105b'
@@ -40,6 +47,11 @@ export interface ApiCallRecord {
   cached: boolean;
   mocked: boolean;
   latencyMs: number;
+  /** Upstream Sarvam SDK elapsed milliseconds (excluding route overhead). */
+  sarvamElapsedMs?: number;
+  /** Zero-PII audio payload diagnostics for STT latency isolation. */
+  audioBytes?: number;
+  audioMime?: string;
   requestId: string;
   warnings: string | null;
   guardrailTriggered?: string;
@@ -81,6 +93,10 @@ export interface BridgeTurnRequest {
   scenario?: string;
   recentTurns?: Array<{ speaker: string; text: string }>;
   sessionId?: string;
+  /** The language the user reads. Defaults to en-IN. */
+  userLanguage?: UserLanguage;
+  /** 'later' kept for backward compatibility; v3 computes deterministic sound inline at 0 credits. */
+  sound?: 'inline' | 'later';
 }
 
 export interface ExtractedVocabPayload {
@@ -101,6 +117,10 @@ export interface BridgeTurnResponse {
   englishMeaning: string;
   nativeScript: string;
   romanized: string;
+  /** Deterministic phonetic rendering in user's reading script. */
+  sound?: string;
+  /** Deterministic phonetic rendering in both Latin (`en`) and Devanagari (`hi`). */
+  soundBi?: Bi;
   setuIntermediaryNote: string;
   politenessScore: number;
   extractedVocab: ExtractedVocabPayload[];
@@ -112,6 +132,48 @@ export interface BridgeTurnResponse {
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
   recordedCalls?: ApiCallRecord[];
+  /** What was said, in the user's language. */
+  meaning: string;
+  /** Numbers that differ between what was heard and its translation. Empty when all agree. */
+  unsureNumbers: string[];
+  /** The local told the user a lasting fact, such as opening hours. Never written by the model itself. */
+  isTip: boolean;
+}
+
+/** A line in the local language, ready to show and say. */
+export interface SpokenLine {
+  nativeScript: string;
+  sound: string;
+  meaning: string;
+  who?: 'you' | 'them';
+}
+
+export interface SoundRequest {
+  text: string;
+  languageCode: LanguageCode;
+  userLanguage?: UserLanguage;
+  sessionId?: string;
+}
+
+export interface SoundResponse {
+  /** How `text` sounds, in the user's own script. */
+  sound: string;
+  soundBi?: Bi;
+  requestId: string;
+  latencyMs: number;
+  cached: boolean;
+  mocked: boolean;
+  warnings: string | null;
+  guardrailStatus: GuardrailStatus;
+  recordedCalls?: ApiCallRecord[];
+}
+
+/** One word of a practised line, in the local script. */
+export interface PracticePart {
+  target: string;
+  /** What was heard in its place, if anything. */
+  heard?: string;
+  hit: boolean;
 }
 
 export interface SimulateStrangerRequest {
@@ -121,8 +183,11 @@ export interface SimulateStrangerRequest {
   scenario: string;
   localRole: string;
   userMessageEnglish: string;
+  /** Optional alias for free-input user messages in any language/script. */
+  userMessage?: string;
   recentTurns?: Array<{ speaker: string; text: string }>;
   sessionId?: string;
+  userLanguage?: UserLanguage;
 }
 
 export interface SimulateStrangerResponse {
@@ -140,13 +205,18 @@ export interface SimulateStrangerResponse {
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
   recordedCalls?: ApiCallRecord[];
+  meaning: string;
+  sound: string;
+  reply?: SpokenLine;
+  /** What the user could say next, in the local language. */
+  suggestedReplies: SpokenLine[];
 }
 
 export interface TtsRequest {
   text: string;
   languageCode: LanguageCode;
   speaker?: string;
-  pace?: number; // 0.75 slow learning, 1.0 normal
+  pace?: number; // 0.75..0.82 slow learning, 1.0 normal
   mode?: 'live' | 'expressive';
   sessionId?: string;
 }
@@ -157,6 +227,7 @@ export interface TtsResponse {
   cached: boolean;
   mocked: boolean;
   modelLabel: string;
+  modelPublicLabel?: string;
   requestId: string;
   latencyMs: number;
   warnings: string | null;
@@ -167,6 +238,7 @@ export interface TtsResponse {
 export interface SttResponse {
   transcript: string;
   languageCode: string;
+  detectedLanguageCode?: string;
   cached: boolean;
   mocked: boolean;
   requestId: string;
@@ -182,17 +254,33 @@ export interface PrepPackRequest {
   languageCode: LanguageCode;
   topic: string;
   category: PrepCategory;
+  /** Role/person job, e.g. "Barber", "tea seller". */
+  role?: string;
+  /** Specific custom situation, e.g. "Short on the sides, trim a little". */
+  situation?: string;
   sessionId?: string;
+  userLanguage?: UserLanguage;
+}
+
+export interface PrepPackPhrase {
+  who?: 'you' | 'them';
+  category: PrepCategory;
+  english: string;
+  nativeScript: string;
+  romanized: string;
+  culturalTip: string;
+  /** In the user's language. */
+  meaning: string;
+  /** In the user's script. */
+  sound: string;
+  /** Bilingual `{ en, hi }` sound and meaning for v3 storage. */
+  soundBi?: Bi;
+  meaningBi?: Bi;
+  situation?: string;
 }
 
 export interface PrepPackResponse {
-  phrases: Array<{
-    category: PrepCategory;
-    english: string;
-    nativeScript: string;
-    romanized: string;
-    culturalTip: string;
-  }>;
+  phrases: PrepPackPhrase[];
   cached: boolean;
   mocked: boolean;
   requestId: string;
@@ -211,6 +299,10 @@ export interface PracticeEvalRequest {
   targetEnglish: string;
   spokenTranscript: string;
   sessionId?: string;
+  userLanguage?: UserLanguage;
+  targetMeaning?: string;
+  /** 'street': said by the user in a live chat, with no target line. */
+  mode?: 'line' | 'street';
 }
 
 export interface PracticeEvalResponse {
@@ -219,6 +311,7 @@ export interface PracticeEvalResponse {
   verdict: PracticeVerdict;
   feedbackTip: string;
   naturalAlternative?: string;
+  heardSummary?: string;
   requestId: string;
   latencyMs: number;
   cached: boolean;
@@ -226,6 +319,9 @@ export interface PracticeEvalResponse {
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
   recordedCalls?: ApiCallRecord[];
+  /** Sarvam Prism's decision. The only result the interface may show. */
+  cameThrough: boolean;
+  parts: PracticePart[];
 }
 
 export type SignDocumentType =
@@ -241,6 +337,10 @@ export interface SignScanItem {
   romanized: string;
   nativeScript: string;
   note?: string;
+  /** In the user's language, with any price. */
+  meaning: string;
+  /** In the user's script. */
+  sound: string;
 }
 
 export interface SignScanResponse {
@@ -260,4 +360,6 @@ export interface SignScanResponse {
   warnings: string | null;
   guardrailStatus: GuardrailStatus;
   recordedCalls?: ApiCallRecord[];
+  /** One line in the user's language. */
+  headline: string;
 }

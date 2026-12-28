@@ -209,7 +209,7 @@ export function checkAndConsumeQuota(
   if (state.dailyCallsUsed >= config.dailyCallCap) {
     throw new GuardrailError(
       'DAILY_CAP',
-      `Daily live Sarvam API cap reached (${state.dailyCallsUsed}/${config.dailyCallCap}). Enable Mock Mode in Insights to continue testing at 0 credits.`,
+      `Daily live Sarvam API cap reached (${state.dailyCallsUsed}/${config.dailyCallCap}). Set SARVAM_MOCK_MODE=true for sample mode.`,
       429
     );
   }
@@ -218,7 +218,7 @@ export function checkAndConsumeQuota(
   if (currentSessionCalls >= config.sessionCallCap) {
     throw new GuardrailError(
       'SESSION_CAP',
-      `Per-session live API limit reached (${currentSessionCalls}/${config.sessionCallCap}). Switch to Mock Mode or start a new session.`,
+      `Per-session live API limit reached (${currentSessionCalls}/${config.sessionCallCap}). Please try again later or set SARVAM_MOCK_MODE=true for sample mode.`,
       429
     );
   }

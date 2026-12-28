@@ -5,6 +5,7 @@ const mockTransliterate = vi.fn();
 const mockTranslate = vi.fn();
 const mockDecisionsCreate = vi.fn();
 const mockTtsConvert = vi.fn();
+const mockSttTranscribe = vi.fn();
 
 vi.mock('sarvamai', async () => {
   const actual = await vi.importActual<typeof import('sarvamai')>('sarvamai');
@@ -24,11 +25,14 @@ vi.mock('sarvamai', async () => {
       textToSpeech: {
         convert: mockTtsConvert,
       },
+      speechToText: {
+        transcribe: mockSttTranscribe,
+      },
     })),
   };
 });
 
-import { SarvamAIError } from 'sarvamai';
+import { SarvamAIClient, SarvamAIError } from 'sarvamai';
 import {
   clearClientTelemetryState,
   createEmptyClientTelemetryState,
@@ -44,29 +48,21 @@ import {
   generatePrepPack,
   runBridgeTurn,
   runSimulatedStranger,
+  runSoundLine,
+  SarvamGatewayError,
   synthesizeSpeech,
+  transcribeSpeech,
 } from '@/lib/sarvam/client';
 import { setRuntimeMockModeOverride } from '@/lib/sarvam/env';
-import { resetGuardrails } from '@/lib/sarvam/guardrails';
+import { checkAndConsumeQuota, resetGuardrails } from '@/lib/sarvam/guardrails';
 import { mockBridgeTurn, mockSimulateStranger } from '@/lib/sarvam/mock';
 import {
-  buildBridgePrompts,
-  buildPracticeCoachPrompts,
   buildSimulateStrangerPrompts,
   containsIndicScript,
   isEchoingUserMessage,
 } from '@/lib/sarvam/prompts';
 import { resetTelemetry } from '@/lib/sarvam/telemetry';
-import {
-  createSeededBengaluruDiary,
-  createSeededDormantChennaiDiary,
-} from '@/lib/storage';
-import {
-  buildBridgeTurnFromResponse,
-  buildFallbackCapturedPhrasesFromTurns,
-  getTurnEnglishMeaning,
-} from '@/lib/uiHelpers';
-import type { BridgeTurn, LanguageCode, TelemetrySnapshot } from '@/types';
+import type { LanguageCode, TelemetrySnapshot } from '@/types';
 
 function makeRawResponse<T>(data: T, requestId = 'req_test_1') {
   return {
@@ -126,37 +122,84 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
     }
   });
 
-  describe('Custom prep packs', () => {
-    it('requires four complete phrases through a strict JSON schema', async () => {
+  describe('Prep packs', () => {
+    const ask = {
+      city: 'Bengaluru',
+      languageName: 'Kannada',
+      languageCode: 'kn-IN' as const,
+      topic: 'asking for directions',
+      category: 'polite' as const,
+      sessionId: 'sess-prep',
+    };
+    const answer = (content: string) =>
+      mockCompletionsV2.mockReturnValue(makeRawResponse({ choices: [{ message: { content } }] }));
+
+    it('asks for four bidirectional lines (3 you + 1 them) through a strict schema and works out soundBi itself', async () => {
       process.env.SARVAM_API_KEY = 'test-key';
-      const phrases = [1, 2, 3, 4].map((n) => ({
-        category: 'polite',
-        english: `Phrase ${n}`,
-        nativeScript: 'ನಮಸ್ಕಾರ',
-        romanized: 'Namaskara',
-        culturalTip: 'Say it warmly.',
-      }));
-      mockCompletionsV2.mockReturnValue(
-        makeRawResponse({ choices: [{ message: { content: JSON.stringify({ phrases }) } }] })
+      answer(
+        JSON.stringify({
+          phrases: [
+            { who: 'you', nativeScript: 'ಸ್ವಲ್ಪ ಹಾಕಿ', meaningEn: 'Add a little', meaningHi: 'थोड़ा डालिए' },
+            { who: 'you', nativeScript: 'ಎಷ್ಟು?', meaningEn: 'How much?', meaningHi: 'कितना हुआ?' },
+            { who: 'you', nativeScript: 'ಧನ್ಯವಾದ', meaningEn: 'Thank you', meaningHi: 'धन्यवाद' },
+            { who: 'them', nativeScript: 'ಸಕ್ಕರೆ ಹಾಕ್ಲಾ?', meaningEn: 'Shall I add sugar?', meaningHi: 'चीनी डालूँ?' },
+          ],
+        })
       );
 
       const pack = await generatePrepPack({
-        city: 'Bengaluru',
-        languageName: 'Kannada',
-        languageCode: 'kn-IN',
-        topic: 'asking for directions',
-        category: 'polite',
+        ...ask,
+        role: 'Tea seller',
+        situation: 'Less sugar',
+        userLanguage: 'hi-IN',
       });
-
       expect(pack.phrases).toHaveLength(4);
-      const { response_format: format } = mockCompletionsV2.mock.calls[0][0];
-      expect(format.type).toBe('json_schema');
+      expect(pack.phrases.filter((p) => p.who === 'you')).toHaveLength(3);
+      expect(pack.phrases.filter((p) => p.who === 'them')).toHaveLength(1);
+      expect(pack.phrases[0]).toMatchObject({
+        who: 'you',
+        meaning: 'थोड़ा डालिए',
+        sound: 'स्वल्पा हाकि',
+        soundBi: { en: 'swalpa haaki', hi: 'स्वल्पा हाकि' },
+        meaningBi: { en: 'Add a little', hi: 'थोड़ा डालिए' },
+        situation: 'Less sugar',
+        culturalTip: '',
+      });
+      expect(mockTransliterate).not.toHaveBeenCalled();
+
+      const { response_format: format, max_tokens } = mockCompletionsV2.mock.calls[0][0];
+      expect(max_tokens).toBe(600);
       expect(format.json_schema.strict).toBe(true);
       const list = format.json_schema.schema.properties.phrases;
       expect([list.minItems, list.maxItems]).toEqual([4, 4]);
-      expect(list.items.required).toEqual(
-        expect.arrayContaining(['english', 'nativeScript', 'romanized', 'culturalTip'])
+      expect(list.items.required).toEqual(['who', 'nativeScript', 'meaningEn', 'meaningHi']);
+
+      // Another reader must not be given the Hindi pack.
+      await generatePrepPack({ ...ask, role: 'Tea seller', situation: 'Less sugar', userLanguage: 'hi-IN' });
+      expect(mockCompletionsV2).toHaveBeenCalledTimes(1);
+      answer(
+        JSON.stringify({
+          phrases: [
+            { who: 'you', nativeScript: 'ಸ್ವಲ್ಪ ಹಾಕಿ', meaningEn: 'Add a little', meaningHi: 'थोड़ा डालिए' },
+            { who: 'you', nativeScript: 'ಎಷ್ಟು?', meaningEn: 'How much?', meaningHi: 'कितना हुआ?' },
+            { who: 'you', nativeScript: 'ಧನ್ಯವಾದ', meaningEn: 'Thank you', meaningHi: 'धन्यवाद' },
+            { who: 'them', nativeScript: 'ಸಕ್ಕರೆ ಹಾಕ್ಲಾ?', meaningEn: 'Shall I add sugar?', meaningHi: 'चीनी डालूँ?' },
+          ],
+        })
       );
+      expect((await generatePrepPack({ ...ask, role: 'Tea seller', situation: 'Less sugar' })).phrases[0].meaning).toBe('Add a little');
+    });
+
+    it('still parses legacy { nativeScript, meaning } stubs and keeps finished cut-off lines', async () => {
+      process.env.SARVAM_API_KEY = 'test-key';
+      answer('{"phrases":[{"nativeScript":"ನಮಸ್ಕಾರ","meaning":"Hello"},{"nativeScript":"ಎಷ್ಟು?","mean');
+      expect((await generatePrepPack(ask)).phrases.map((p) => p.meaning)).toEqual(['Hello']);
+
+      answer('sorry');
+      await expect(generatePrepPack(ask)).rejects.toMatchObject({
+        status: 502,
+        code: 'UPSTREAM_INVALID',
+      });
     });
   });
 
@@ -201,191 +244,136 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
       }
     });
 
-    it('populates distinct non-Indic englishMeaning on seeded turns and legacy helper fallback', () => {
-      for (const diary of [createSeededBengaluruDiary(), createSeededDormantChennaiDiary()]) {
-        for (const turn of diary.encounters[0].turns) {
-          const meaning = getTurnEnglishMeaning(turn);
-          expect(meaning.length).toBeGreaterThan(0);
-          expect(containsIndicScript(meaning)).toBe(false);
-          expect(meaning).not.toBe(turn.nativeScript);
-        }
-      }
-
-      // Legacy user turn missing englishMeaning where translatedText duplicated Kannada
-      const legacyUserTurn: BridgeTurn = {
-        id: 'legacy-1',
-        speaker: 'user',
-        originalText: 'Please stop near the metro gate.',
-        originalLanguage: 'en-IN',
-        translatedText: 'ಮೆಟ್ರೋ ಗೇಟ್ ಹತ್ತಿರ ನಿಲ್ಲಿಸಿ.',
-        nativeScript: 'ಮೆಟ್ರೋ ಗೇಟ್ ಹತ್ತಿರ ನಿಲ್ಲಿಸಿ.',
-        romanized: 'Metro gate hattira nillisi.',
-        setuIntermediaryNote: 'Clear drop-off cue.',
-        timestamp: '2026-12-25T10:00:00.000Z',
-      };
-      expect(getTurnEnglishMeaning(legacyUserTurn)).toBe('Please stop near the metro gate.');
-
-      const built = buildBridgeTurnFromResponse({
-        id: 'new-1',
-        speaker: 'user',
-        originalText: 'How much to Mylapore?',
-        languageCode: 'ta-IN',
-        response: mockBridgeTurn({
-          diaryId: 'd-ta',
-          city: 'Chennai',
-          languageName: 'Tamil',
-          languageCode: 'ta-IN',
-          speaker: 'user',
-          text: 'How much to Mylapore?',
-        }),
-      });
-      expect(built.englishMeaning).toBe('How much to Mylapore?');
-      expect(containsIndicScript(built.englishMeaning ?? '')).toBe(false);
-    });
-
-    it('uses Mayura text.transliterate authoritatively in live runBridgeTurn, caches it, and extracts fallback vocab when LLM returns []', async () => {
-      process.env.SARVAM_API_KEY = 'test-key-placeholder';
-      setRuntimeMockModeOverride(false);
-
+    const chat = (content: object | string) =>
       mockCompletionsV2.mockReturnValue(
         makeRawResponse(
-          {
-            id: 'req_bridge_live_1',
-            choices: [
-              {
-                message: {
-                  content: JSON.stringify({
-                    translatedText: 'ಕಾಫಿ ಶಾಪ್ ಹತ್ತಿರ ನಿಲ್ಲಿಸಿ',
-                    nativeScript: 'ಕಾಫಿ ಶಾಪ್ ಹತ್ತಿರ ನಿಲ್ಲಿಸಿ',
-                    romanized: 'coffee shop nadu nillisi', // intentionally mismatched LLM hallucination
-                    setuIntermediaryNote: 'Polite stop cue in Bengaluru.',
-                    politenessScore: 90,
-                    extractedVocab: [], // intentionally empty to test UX-06 fallback
-                    extractedCityNotes: [],
-                  }),
-                },
-              },
-            ],
-          },
-          'req_bridge_live_1'
+          { id: 'req_turn', choices: [{ message: { content: typeof content === 'string' ? content : JSON.stringify(content) } }] },
+          'req_turn'
         )
       );
-
-      mockTransliterate.mockReturnValue(
-        makeRawResponse(
-          {
-            request_id: 'req_translit_1',
-            transliterated_text: 'kaafi shaap hattira nillisi',
-          },
-          'req_translit_1'
-        )
-      );
-
-      mockDecisionsCreate.mockReturnValue(
-        makeRawResponse(
-          { answers: { politeness: { type: 'score', score: 3.6 } } },
-          'req_prism_1'
-        )
-      );
-
-      const prompt = buildBridgePrompts({
-        diaryId: 'd1',
-        city: 'Bengaluru',
-        languageName: 'Kannada',
-        languageCode: 'kn-IN',
-        speaker: 'user',
-        text: 'Stop near the coffee shop',
-      });
-      expect(prompt.system).toMatch(/EXACT word-for-word phonetic Latin transliteration/i);
-      expect(prompt.system).toMatch(/englishMeaning/);
-
-      const first = await runBridgeTurn({
-        diaryId: 'd1',
-        city: 'Bengaluru',
-        languageName: 'Kannada',
-        languageCode: 'kn-IN',
-        speaker: 'user',
-        text: 'Stop near the coffee shop',
-        sessionId: 'sess-ux04',
-      });
-
-      expect(mockTransliterate).toHaveBeenCalledTimes(1);
-      expect(first.romanized).toBe('kaafi shaap hattira nillisi');
-      expect(first.englishMeaning).toBe('Stop near the coffee shop');
-      expect(containsIndicScript(first.englishMeaning)).toBe(false);
-      expect(first.translatedText).toBe('ಕಾಫಿ ಶಾಪ್ ಹತ್ತಿರ ನಿಲ್ಲಿಸಿ');
-      // UX-06 deterministic fallback vocab from turn
-      expect(first.extractedVocab).toHaveLength(1);
-      expect(first.extractedVocab[0].romanized).toBe('kaafi shaap hattira nillisi');
-      expect(first.extractedVocab[0].english).toBe('Stop near the coffee shop');
-      expect(first.recordedCalls?.length).toBeGreaterThanOrEqual(3);
-
-      // Second identical turn hits transliteration cache (0 extra mockTransliterate calls)
-      const second = await runBridgeTurn({
-        diaryId: 'd1',
-        city: 'Bengaluru',
-        languageName: 'Kannada',
-        languageCode: 'kn-IN',
-        speaker: 'user',
-        text: 'Stop near the coffee shop',
-        sessionId: 'sess-ux04',
-      });
-      expect(mockTransliterate).toHaveBeenCalledTimes(1);
-      expect(second.romanized).toBe('kaafi shaap hattira nillisi');
-    });
-
-    it('falls back to LLM romanized when Mayura transliteration throws or returns Indic unchanged', async () => {
+    const turn = {
+      diaryId: 'd1',
+      city: 'Bengaluru',
+      languageName: 'Kannada',
+      languageCode: 'kn-IN' as const,
+      speaker: 'user' as const,
+      text: 'One tea, please',
+      sessionId: 'sess-turn',
+    };
+    const goLive = () => {
       process.env.SARVAM_API_KEY = 'test-key-placeholder';
       setRuntimeMockModeOverride(false);
+    };
 
-      mockCompletionsV2.mockReturnValue(
-        makeRawResponse(
-          {
-            id: 'req_bridge_fb',
-            choices: [
-              {
-                message: {
-                  content: JSON.stringify({
-                    translatedText: 'மயிலாப்பூருக்கு பக்கத்துலயே',
-                    nativeScript: 'மயிலாப்பூருக்கு பக்கத்துலயே',
-                    romanized: 'Mylapore-ukku pakkathulaye',
-                    setuIntermediaryNote: 'Friendly local direction.',
-                    politenessScore: 86,
-                    extractedVocab: [],
-                    extractedCityNotes: [],
-                  }),
-                },
-              },
-            ],
-          },
-          'req_bridge_fb'
-        )
-      );
+    it('answers with one call when the sound can come later, and never asks for a politeness score', async () => {
+      goLive();
+      chat({ translation: 'ಒಂದು ಟೀ ಕೊಡಿ' });
+      const res = await runBridgeTurn({ ...turn, sound: 'later' });
 
-      // Returns Indic script unchanged
-      mockTransliterate.mockReturnValue(
-        makeRawResponse(
-          {
-            request_id: 'req_translit_unchanged',
-            transliterated_text: 'மயிலாப்பூருக்கு பக்கத்துலயே',
-          },
-          'req_translit_unchanged'
-        )
-      );
-      mockDecisionsCreate.mockReturnValue(
-        makeRawResponse({ answers: { politeness: { type: 'score', score: 3.4 } } }, 'req_p')
-      );
+      expect(res).toMatchObject({
+        nativeScript: 'ಒಂದು ಟೀ ಕೊಡಿ',
+        meaning: 'One tea, please',
+        romanized: 'ondu tea kodi',
+        isTip: false,
+        unsureNumbers: [],
+        extractedCityNotes: [],
+      });
+      expect(res.recordedCalls).toHaveLength(1);
+      expect(mockTransliterate).not.toHaveBeenCalled();
+      expect(mockDecisionsCreate).not.toHaveBeenCalled();
+      const { response_format: format } = mockCompletionsV2.mock.calls[0][0];
+      expect(format.json_schema.schema.required).toEqual(['translation']);
+    });
 
+    it('computes deterministic sound and soundBi inline without calling Mayura transliterate', async () => {
+      goLive();
+      chat({ translation: 'ಸ್ವಲ್ಪ ಹಾಕಿ' });
+      const res = await runBridgeTurn({ ...turn, text: 'Add a little' });
+      expect(res.romanized).toBe('swalpa haaki');
+      expect(res.sound).toBe('swalpa haaki');
+      expect(res.soundBi).toEqual({ en: 'swalpa haaki', hi: 'स्वल्पा हाकि' });
+      expect(mockTransliterate).not.toHaveBeenCalled();
+      expect(vi.mocked(SarvamAIClient)).toHaveBeenCalledWith(
+        expect.objectContaining({ maxRetries: 0, timeoutInSeconds: 10 })
+      );
+    });
+
+    it('runs /sound deterministically at 0 credits even without quota or API calls', async () => {
+      goLive();
+      const line = { text: 'ಸ್ವಲ್ಪ ಹಾಕಿ', languageCode: 'kn-IN' as const, sessionId: 'spent' };
+      for (let i = 0; i < 30; i += 1) checkAndConsumeQuota('spent');
+
+      const enRes = await runSoundLine(line);
+      expect(enRes).toMatchObject({
+        sound: 'swalpa haaki',
+        soundBi: { en: 'swalpa haaki', hi: 'स्वल्पा हाकि' },
+        recordedCalls: [],
+        mocked: false,
+      });
+      const hiRes = await runSoundLine({ ...line, userLanguage: 'hi-IN' });
+      expect(hiRes).toMatchObject({ sound: 'स्वल्पा हाकि', recordedCalls: [] });
+      expect(mockTransliterate).not.toHaveBeenCalled();
+    });
+
+    it('configures STT with maxRetries: 0, timeoutInSeconds: 10 and records zero-PII audio diagnostics', async () => {
+      goLive();
+      mockSttTranscribe.mockReturnValue(
+        makeRawResponse({ request_id: 'req_stt_fast', transcript: 'ಎಷ್ಟು?', language_code: 'kn-IN' }, 'req_stt_fast')
+      );
+      const res = await transcribeSpeech({
+        audioBuffer: Buffer.alloc(128),
+        mimeType: 'audio/webm;codecs=opus',
+        languageCode: 'kn-IN',
+        sessionId: 'sess-stt',
+      });
+      expect(vi.mocked(SarvamAIClient)).toHaveBeenCalledWith(
+        expect.objectContaining({ maxRetries: 0, timeoutInSeconds: 10 })
+      );
+      expect(res.detectedLanguageCode).toBe('kn-IN');
+      expect(res.recordedCalls?.[0]).toMatchObject({
+        product: 'saaras_v4',
+        audioBytes: 128,
+        audioMime: 'audio/webm',
+      });
+      expect(typeof res.recordedCalls?.[0]?.sarvamElapsedMs).toBe('number');
+    });
+
+    it('translates what a local says for a Hindi reader, and flags a number that changed', async () => {
+      goLive();
+      chat({ meaning: '₹220 होंगे', isTip: false });
       const res = await runBridgeTurn({
-        diaryId: 'd-ta',
-        city: 'Chennai',
-        languageName: 'Tamil',
-        languageCode: 'ta-IN',
-        speaker: 'user',
-        text: 'Right next to Mylapore',
-        sessionId: 'sess-fb',
+        ...turn, speaker: 'local', text: '120 ರೂಪಾಯಿ ಆಗುತ್ತೆ', userLanguage: 'hi-IN', sound: 'later',
       });
-      expect(res.romanized).toBe('Mylapore-ukku pakkathulaye');
+      expect(res).toMatchObject({ nativeScript: '120 ರೂಪಾಯಿ ಆಗುತ್ತೆ', meaning: '₹220 होंगे', unsureNumbers: ['120', '220'] });
+      expect(mockCompletionsV2.mock.calls[0][0].response_format.json_schema.schema.required).toEqual(['meaning', 'isTip']);
+      expect(mockCompletionsV2.mock.calls[0][0].messages[0].content).toMatch(/Hindi in Devanagari/);
+    });
+
+    it('uses the other languages of Mayura when the answer cannot be used, then fails rather than inventing a meaning', async () => {
+      goLive();
+      chat('nothing useful');
+      mockTranslate.mockReturnValueOnce(makeRawResponse({ translated_text: 'चीनी डालूँ?' }));
+      const local = { ...turn, speaker: 'local' as const, text: 'ಸಕ್ಕರೆ ಹಾಕ್ಲಾ?', userLanguage: 'hi-IN' as const, sound: 'later' as const };
+      expect((await runBridgeTurn(local)).meaning).toBe('चीनी डालूँ?');
+      expect(mockTranslate.mock.calls[0][0]).toMatchObject({ source_language_code: 'kn-IN', target_language_code: 'hi-IN' });
+
+      resetCaches();
+      mockTranslate.mockReturnValueOnce(makeRawResponse({ translated_text: '' }));
+      await expect(runBridgeTurn(local)).rejects.toBeInstanceOf(SarvamGatewayError);
+
+      mockTranslate.mockReturnValueOnce(makeRawResponse({ translated_text: 'ಒಂದು ಟೀ ಕೊಡಿ' }));
+      const said = await runBridgeTurn({ ...turn, text: 'एक चाय दीजिए', userLanguage: 'hi-IN', sound: 'later' });
+      expect(said).toMatchObject({ meaning: 'एक चाय दीजिए', nativeScript: 'ಒಂದು ಟೀ ಕೊಡಿ' });
+      expect(mockTranslate.mock.calls.at(-1)?.[0]).toMatchObject({ source_language_code: 'hi-IN', target_language_code: 'kn-IN' });
+    });
+
+    it('needs no call at all when a Hindi reader is in a Hindi-speaking city', async () => {
+      goLive();
+      const res = await runBridgeTurn({
+        ...turn, languageCode: 'hi-IN', languageName: 'Hindi', userLanguage: 'hi-IN', speaker: 'local', text: 'चीनी डालूँ?',
+      });
+      expect(res).toMatchObject({ nativeScript: 'चीनी डालूँ?', meaning: 'चीनी डालूँ?', romanized: 'चीनी डालूँ?' });
+      expect(mockCompletionsV2).not.toHaveBeenCalled();
     });
   });
 
@@ -399,9 +387,8 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
         localRole: 'Auto driver',
         userMessageEnglish: 'How much will it be to Mylapore, brother?',
       });
-      expect(prompt.system).toMatch(/SPEAKER-ROLE LOCK/i);
-      expect(prompt.system).toMatch(/NEVER repeat, translate, paraphrase, or echo/i);
-      expect(prompt.user).toMatch(/Auto driver/);
+      expect(prompt.system).toMatch(/IN CHARACTER as the Auto driver/);
+      expect(prompt.system).toMatch(/NEVER repeat, translate or echo/);
 
       const allLangs: LanguageCode[] = [
         'kn-IN',
@@ -425,7 +412,7 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
           userMessageEnglish: 'How much will it be to Mylapore, brother?',
         });
         expect(fareReply.englishMeaning.toLowerCase()).not.toContain('how much');
-        expect(fareReply.englishMeaning.toLowerCase()).toMatch(/rupee|meter/);
+        expect(fareReply.englishMeaning.toLowerCase()).toMatch(/₹120|rupee|meter/);
         expect(isEchoingUserMessage(['How much will it be to Mylapore, brother?'], fareReply.englishMeaning)).toBe(
           false
         );
@@ -462,7 +449,7 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
       ).toBe(false);
     });
 
-    it('replaces echoed live LLM simulation replies with contextual in-character fallback preserving mocked:false and metadata', async () => {
+    it('retries once with strict prompt on echoed live simulation reply, then throws 502 instead of silent mock', async () => {
       process.env.SARVAM_API_KEY = 'test-key-placeholder';
       setRuntimeMockModeOverride(false);
 
@@ -474,13 +461,9 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
               {
                 message: {
                   content: JSON.stringify({
-                    localNativeScript: 'மயிலாப்பூருக்கு எவ்வளவு ஆகும் அண்ணா?',
-                    localRomanized: 'Mylapore-ukku evvalavu aagum anna?',
-                    englishMeaning: 'How much will it be to Mylapore, brother?',
-                    setuCulturalNote: 'Echoed line.',
-                    extractedVocab: [],
-                    extractedCityNotes: [],
-                    suggestedUserReplies: ['Yes', 'No'],
+                    reply: 'மயிலாப்பூருக்கு எவ்வளவு ஆகும் அண்ணா?',
+                    meaning: 'How much will it be to Mylapore, brother?',
+                    replies: [{ native: 'சரி', meaning: 'Okay' }],
                   }),
                 },
               },
@@ -490,138 +473,180 @@ describe('Playtest Backlog Backend Fixes (UX-04, UX-05, UX-06, Practice Coach, U
         )
       );
 
+      await expect(
+        runSimulatedStranger({
+          city: 'Chennai',
+          languageName: 'Tamil',
+          languageCode: 'ta-IN',
+          scenario: 'Auto to Kapaleeshwarar Temple',
+          localRole: 'Auto driver',
+          userMessageEnglish: 'How much will it be to Mylapore, brother?',
+          recentTurns: [{ speaker: 'user', text: 'How much will it be to Mylapore, brother?' }],
+          sessionId: 'sess-sim-echo',
+        })
+      ).rejects.toMatchObject({
+        status: 502,
+        code: 'UPSTREAM_INVALID',
+        requestId: 'req_sim_echo',
+      });
+      expect(mockCompletionsV2).toHaveBeenCalledTimes(2);
+      expect(mockTransliterate).not.toHaveBeenCalled();
+    });
+
+    it('succeeds when the strict retry returns a valid non-echo reply', async () => {
+      process.env.SARVAM_API_KEY = 'test-key-placeholder';
+      setRuntimeMockModeOverride(false);
+
+      mockCompletionsV2
+        .mockReturnValueOnce(
+          makeRawResponse(
+            {
+              id: 'req_sim_1',
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      reply: 'மயிலாப்பூருக்கு எவ்வளவு ஆகும்?',
+                      meaning: 'How much will it be to Mylapore?',
+                      replies: [{ native: 'சரி', meaning: 'Okay' }],
+                    }),
+                  },
+                },
+              ],
+            },
+            'req_sim_1'
+          )
+        )
+        .mockReturnValueOnce(
+          makeRawResponse(
+            {
+              id: 'req_sim_2',
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      reply: '120 ரூபாய் ஆகும் வாங்க',
+                      meaning: 'It will be ₹120, hop in',
+                      replies: [{ native: 'சரி', meaning: 'Okay' }],
+                    }),
+                  },
+                },
+              ],
+            },
+            'req_sim_2'
+          )
+        );
+
       const res = await runSimulatedStranger({
         city: 'Chennai',
         languageName: 'Tamil',
         languageCode: 'ta-IN',
         scenario: 'Auto to Kapaleeshwarar Temple',
         localRole: 'Auto driver',
-        userMessageEnglish: 'How much will it be to Mylapore, brother?',
-        recentTurns: [{ speaker: 'user', text: 'How much will it be to Mylapore, brother?' }],
-        sessionId: 'sess-sim-echo',
+        userMessage: 'How much will it be to Mylapore?',
+        userMessageEnglish: 'How much will it be to Mylapore?',
+        sessionId: 'sess-sim-retry-ok',
       });
-
+      expect(mockCompletionsV2).toHaveBeenCalledTimes(2);
       expect(res.mocked).toBe(false);
-      expect(res.requestId).toBe('req_sim_echo');
-      expect(res.englishMeaning.toLowerCase()).not.toContain('how much');
-      expect(res.englishMeaning.toLowerCase()).toContain('100 rupees');
-      expect(res.extractedVocab.length).toBeGreaterThanOrEqual(1);
-      expect(mockTransliterate).not.toHaveBeenCalled();
+      expect(res.meaning).toBe('It will be ₹120, hop in');
+      expect(res.reply).toMatchObject({ nativeScript: '120 ரூபாய் ஆகும் வாங்க', meaning: 'It will be ₹120, hop in' });
     });
-  });
 
-  describe('UX-06: Deterministic fallback phrase extraction', () => {
-    it('extracts >= 1 valid captured phrase from a 1-turn encounter and skips superseded turns', () => {
-      const oneTurn: BridgeTurn[] = [
-        {
-          id: 'superseded-turn',
-          speaker: 'user',
-          originalText: 'Old draft',
-          originalLanguage: 'en-IN',
-          translatedText: 'Old',
-          nativeScript: 'Old',
-          romanized: 'Old',
-          setuIntermediaryNote: 'Ignore',
-          superseded: true,
-          timestamp: '2026-12-25T10:00:00.000Z',
-        },
-        {
-          id: 'turn-only',
-          speaker: 'local',
-          originalText: 'மயிலாப்பூருக்கு நூறு ரூபாய் ஆகும்.',
-          originalLanguage: 'ta-IN',
-          translatedText: 'மயிலாப்பூருக்கு நூறு ரூபாய் ஆகும்.', // legacy bug where translatedText held Indic
-          nativeScript: 'மயிலாப்பூருக்கு நூறு ரூபாய் ஆகும்.',
-          romanized: 'Mylapore-ukku nooru roobaai aagum.',
-          setuIntermediaryNote: 'Common Chennai auto quote.',
-          timestamp: '2026-12-25T10:01:00.000Z',
-        },
-      ];
-
-      const phrases = buildFallbackCapturedPhrasesFromTurns(oneTurn, 'Chennai', 'Tamil');
-      expect(phrases).toHaveLength(1);
-      expect(phrases[0].nativeScript).toBe('மயிலாப்பூருக்கு நூறு ரூபாய் ஆகும்.');
-      expect(phrases[0].romanized).toBe('Mylapore-ukku nooru roobaai aagum.');
-      expect(phrases[0].english).toBe('Useful Tamil phrase for Chennai');
-      expect(phrases[0].culturalNote).toBe('Common Chennai auto quote.');
-
-      // Duplicate turn does not yield duplicates
-      const dupPhrases = buildFallbackCapturedPhrasesFromTurns(
-        [oneTurn[1], { ...oneTurn[1], id: 'turn-dup' }],
-        'Chennai',
-        'Tamil'
-      );
-      expect(dupPhrases).toHaveLength(1);
-    });
-  });
-
-  describe('Practice Coach English Tip', () => {
-    it('prompts strictly for English coaching tips and rejects native-script-only tips at runtime', async () => {
+    it('gives the reply and what to say next in the user\'s language, even when the answer is cut off', async () => {
       process.env.SARVAM_API_KEY = 'test-key-placeholder';
       setRuntimeMockModeOverride(false);
-
-      const coachPrompt = buildPracticeCoachPrompts(
-        {
-          city: 'Bengaluru',
-          languageName: 'Kannada',
-          languageCode: 'kn-IN',
-          targetNative: 'ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ',
-          targetRomanized: 'Swalpa kadime maadi',
-          targetEnglish: 'Please reduce it a little',
-          spokenTranscript: 'swalpa kadime',
-        },
-        0.72,
-        0.8
-      );
-      expect(coachPrompt.system).toMatch(/English ONLY/i);
-      expect(coachPrompt.system).toMatch(/NEVER write feedbackTip in Kannada native script/i);
-
-      mockDecisionsCreate.mockReturnValue(
-        makeRawResponse(
-          {
-            answers: {
-              mastery: { type: 'score', score: 3.2 },
-              politeness: { type: 'score', score: 3.1 },
-            },
-          },
-          'req_prism_prac'
-        )
-      );
       mockCompletionsV2.mockReturnValue(
-        makeRawResponse(
-          {
-            id: 'req_coach_kn_only',
-            choices: [
-              {
-                message: {
-                  content: JSON.stringify({
-                    feedbackTip: 'ಬಹಳ ಚೆನ್ನಾಗಿ ಹೇಳಿದ್ರಿ! ಇನ್ನೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ.',
-                    naturalAlternative: 'ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ',
-                  }),
-                },
-              },
-            ],
-          },
-          'req_coach_kn_only'
-        )
+        makeRawResponse({
+          choices: [{ message: { content:
+            '{"reply":"ಸಕ್ಕರೆ ಹಾಕ್ಲಾ?","meaning":"चीनी डालूँ?","replies":[{"native":"ಸ್ವಲ್ಪ ಹಾಕಿ","meaning":"थोड़ी डालिए"},{"native":"ಸಾ' } }],
+        })
       );
+      const res = await runSimulatedStranger({
+        city: 'Bengaluru', languageName: 'Kannada', languageCode: 'kn-IN', userLanguage: 'hi-IN',
+        scenario: 'Tea stall', localRole: 'tea seller', userMessageEnglish: 'एक चाय दीजिए', sessionId: 'sess-sim-hi',
+      });
+      expect(res).toMatchObject({ meaning: 'चीनी डालूँ?', sound: 'सक्करे हाक्ला?', extractedCityNotes: [], setuCulturalNote: '' });
+      expect(res.suggestedReplies).toEqual([{ nativeScript: 'ಸ್ವಲ್ಪ ಹಾಕಿ', sound: 'स्वल्पा हाकि', meaning: 'थोड़ी डालिए' }]);
+      expect(res.recordedCalls).toHaveLength(1);
+    });
+  });
 
+  describe('Practice: Sarvam Prism decides', () => {
+    const attempt = {
+      city: 'Bengaluru',
+      languageName: 'Kannada',
+      languageCode: 'kn-IN' as const,
+      targetNative: 'ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ',
+      targetRomanized: 'swalpa kadime maadi',
+      targetEnglish: 'Please reduce it a little',
+      spokenTranscript: 'swalpa kadime',
+      sessionId: 'sess-prac',
+    };
+    const decide = (noul: number) =>
+      mockDecisionsCreate.mockReturnValue(
+        makeRawResponse({ answers: { came_through: { type: 'noul', noul } } }, 'req_prism')
+      );
+    beforeEach(() => {
+      process.env.SARVAM_API_KEY = 'test-key-placeholder';
+      setRuntimeMockModeOverride(false);
+    });
+
+    it('makes one call and marks the word that was missed', async () => {
+      decide(0.3);
+      const res = await evaluatePractice(attempt);
+      expect(res.cameThrough).toBe(false);
+      expect(res.parts.map((part) => part.hit)).toEqual([true, true, false]);
+      expect(res.recordedCalls).toHaveLength(1);
+      expect(mockCompletionsV2).not.toHaveBeenCalled();
+    });
+
+    it('never lets the words contradict the decision', async () => {
+      decide(0.9);
+      expect((await evaluatePractice(attempt)).parts.every((part) => part.hit)).toBe(true);
+      decide(0.2);
+      const res = await evaluatePractice({ ...attempt, spokenTranscript: attempt.targetNative });
+      expect(res.parts.filter((part) => !part.hit)).toHaveLength(1);
+    });
+
+    it('judges a street line without a target', async () => {
+      decide(0.8);
       const res = await evaluatePractice({
-        city: 'Bengaluru',
-        languageName: 'Kannada',
-        languageCode: 'kn-IN',
-        targetNative: 'ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ',
-        targetRomanized: 'Swalpa kadime maadi',
-        targetEnglish: 'Please reduce it a little',
-        spokenTranscript: 'swalpa kadime maadi',
-        sessionId: 'sess-prac',
+        ...attempt, mode: 'street', targetNative: '', targetRomanized: '', targetEnglish: '', spokenTranscript: 'ಸಕ್ಕರೆ ಬೇಡ',
+      });
+      expect(res).toMatchObject({ cameThrough: true, parts: [{ target: 'ಸಕ್ಕರೆ', hit: true }, { target: 'ಬೇಡ', hit: true }] });
+      expect(mockDecisionsCreate.mock.calls[0][0].state).not.toHaveProperty('target');
+    });
+
+    it('returns calibrated mastered / uncertain / keep_practicing verdicts and heardSummary', async () => {
+      decide(0.85);
+      expect(await evaluatePractice(attempt)).toMatchObject({
+        cameThrough: true,
+        verdict: 'mastered',
+        heardSummary: 'swalpa kadime',
       });
 
-      expect(containsIndicScript(res.feedbackTip)).toBe(false);
-      expect(res.feedbackTip.length).toBeGreaterThan(10);
-      expect(res.cached).toBe(false);
-      expect(res.warnings).toBeNull();
-      expect(res.recordedCalls?.length).toBe(2);
+      decide(0.55);
+      expect(await evaluatePractice(attempt)).toMatchObject({
+        cameThrough: false,
+        verdict: 'uncertain',
+        heardSummary: 'swalpa kadime',
+      });
+
+      decide(0.3);
+      expect(await evaluatePractice(attempt)).toMatchObject({
+        cameThrough: false,
+        verdict: 'keep_practicing',
+        heardSummary: 'swalpa kadime',
+      });
+    });
+
+    it('fails when no decision comes back, instead of guessing one', async () => {
+      mockDecisionsCreate.mockReturnValue(makeRawResponse({ answers: {} }));
+      await expect(evaluatePractice(attempt)).rejects.toMatchObject({
+        status: 502,
+        code: 'UPSTREAM_INVALID',
+      });
     });
   });
 

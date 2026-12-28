@@ -5,6 +5,7 @@ import {
   setRuntimeMockModeOverride,
 } from '@/lib/sarvam';
 import type { FunnelEventName } from '@/types';
+import { attachSessionCookie, resolveSession } from '../_shared';
 
 export const runtime = 'nodejs';
 
@@ -18,22 +19,12 @@ const VALID_FUNNEL_EVENTS: ReadonlySet<FunnelEventName> = new Set([
   'feedback_submitted',
 ]);
 
-function resolveSessionId(req: NextRequest, bodySessionId?: string | null): string {
-  return (
-    bodySessionId?.trim() ||
-    req.headers.get('x-session-id')?.trim() ||
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip')?.trim() ||
-    'anonymous-local'
-  );
-}
-
 export async function GET(req: NextRequest) {
-  const sessionId = resolveSessionId(
+  const session = resolveSession(
     req,
     req.nextUrl.searchParams.get('sessionId')
   );
-  return NextResponse.json(getTelemetrySnapshot(sessionId));
+  return attachSessionCookie(NextResponse.json(getTelemetrySnapshot(session.sessionId)), session);
 }
 
 export async function POST(req: NextRequest) {
@@ -43,9 +34,11 @@ export async function POST(req: NextRequest) {
       mockMode?: boolean | null;
       sessionId?: string;
     };
-    const sessionId = resolveSessionId(req, body.sessionId);
+    const session = resolveSession(req, body.sessionId);
 
-    if (typeof body.mockMode === 'boolean' || body.mockMode === null) {
+    // This switches the whole server, so a visitor must never be able to.
+    const maySwitch = process.env.NODE_ENV !== 'production';
+    if (maySwitch && (typeof body.mockMode === 'boolean' || body.mockMode === null)) {
       setRuntimeMockModeOverride(body.mockMode);
     }
 
@@ -53,7 +46,7 @@ export async function POST(req: NextRequest) {
       recordFunnelEvent(body.event);
     }
 
-    return NextResponse.json(getTelemetrySnapshot(sessionId));
+    return attachSessionCookie(NextResponse.json(getTelemetrySnapshot(session.sessionId)), session);
   } catch {
     return NextResponse.json(
       { error: 'Invalid telemetry payload.' },

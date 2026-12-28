@@ -12,10 +12,6 @@
       "scenario": "Auto-rickshaw stand outside MG Road metro"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.65,
       "maxLatencyMs": 3000
     }
   },
@@ -32,10 +28,6 @@
       "scenario": "Indiranagar darshini tiffin counter"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.65,
       "maxLatencyMs": 3000
     }
   },
@@ -52,12 +44,9 @@
       "scenario": "Code-mixed Kanglish auto fare reply"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.5,
       "maxLatencyMs": 3000
-    }
+    },
+    "live": "core"
   },
   {
     "id": "kn-practice-meter",
@@ -72,11 +61,10 @@
       "spokenTranscript": "Indiranagar-akke meter mele bartira"
     },
     "assertions": {
-      "expectNonEmptyFeedback": true,
-      "expectMinMastery": 0.5,
-      "expectMinPoliteness": 0.5,
-      "maxLatencyMs": 3000
-    }
+      "maxLatencyMs": 3000,
+      "expectCameThrough": true
+    },
+    "live": "core"
   },
   {
     "id": "kn-prep-transit",
@@ -90,8 +78,6 @@
     },
     "assertions": {
       "expectMinPhrases": 4,
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
       "verifyTtsAudio": true,
       "maxLatencyMs": 3000
     }
@@ -109,10 +95,6 @@
       "scenario": "T. Nagar textile shop"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.65,
       "maxLatencyMs": 3000
     }
   },
@@ -129,10 +111,6 @@
       "scenario": "Code-mixed Tanglish street directions"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.5,
       "maxLatencyMs": 3000
     }
   },
@@ -149,12 +127,9 @@
       "scenario": "Blunt traveler request softened for Mylapore cafe"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.6,
       "maxLatencyMs": 3000
-    }
+    },
+    "live": "core"
   },
   {
     "id": "ta-practice-coffee",
@@ -169,10 +144,8 @@
       "spokenTranscript": "Oru sudana filter coffee kodunga"
     },
     "assertions": {
-      "expectNonEmptyFeedback": true,
-      "expectMinMastery": 0.5,
-      "expectMinPoliteness": 0.5,
-      "maxLatencyMs": 3000
+      "maxLatencyMs": 3000,
+      "expectCameThrough": true
     }
   },
   {
@@ -187,8 +160,6 @@
     },
     "assertions": {
       "expectMinPhrases": 4,
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
       "verifyTtsAudio": true,
       "maxLatencyMs": 3000
     }
@@ -206,10 +177,6 @@
       "scenario": "Outside Dadar flower market"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.65,
       "maxLatencyMs": 3000
     }
   },
@@ -226,12 +193,9 @@
       "scenario": "Kaali-peeli taxi driver code-mixed Marathi reply"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.5,
       "maxLatencyMs": 3000
-    }
+    },
+    "live": "core"
   },
   {
     "id": "mr-practice-chai-vadapav",
@@ -246,10 +210,8 @@
       "spokenTranscript": "Ek cutting chaha ani vadapav dya"
     },
     "assertions": {
-      "expectNonEmptyFeedback": true,
-      "expectMinMastery": 0.5,
-      "expectMinPoliteness": 0.5,
-      "maxLatencyMs": 3000
+      "maxLatencyMs": 3000,
+      "expectCameThrough": true
     }
   },
   {
@@ -264,8 +226,6 @@
     },
     "assertions": {
       "expectMinPhrases": 4,
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
       "verifyTtsAudio": true,
       "maxLatencyMs": 3000
     }
@@ -283,12 +243,9 @@
       "scenario": "Irani cafe near Charminar"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.65,
       "maxLatencyMs": 3000
-    }
+    },
+    "live": "core"
   },
   {
     "id": "te-bridge-local-reply",
@@ -303,10 +260,6 @@
       "scenario": "Code-mixed Telugu-English local direction"
     },
     "assertions": {
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
-      "expectNonEmptyTranslated": true,
-      "expectMinPoliteness": 0.5,
       "maxLatencyMs": 3000
     }
   },
@@ -323,10 +276,8 @@
       "spokenTranscript": "Banjara Hills-ki enta avutundi anna"
     },
     "assertions": {
-      "expectNonEmptyFeedback": true,
-      "expectMinMastery": 0.5,
-      "expectMinPoliteness": 0.5,
-      "maxLatencyMs": 3000
+      "maxLatencyMs": 3000,
+      "expectCameThrough": true
     }
   },
   {
@@ -341,9 +292,906 @@
     },
     "assertions": {
       "expectMinPhrases": 4,
-      "expectNonEmptyNative": true,
-      "expectNonEmptyRomanized": true,
       "verifyTtsAudio": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-hi-bridge-user",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn-hi",
+      "speaker": "user",
+      "text": "भैया, एक चाय दीजिए, चीनी कम।",
+      "scenario": "Tea stall"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    },
+    "live": "core"
+  },
+  {
+    "id": "kn-hi-bridge-local-hours",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn-hi",
+      "speaker": "local",
+      "text": "ರಾತ್ರಿ 8 ಗಂಟೆಗೆ ಮುಚ್ತೀವಿ",
+      "scenario": "Tea stall"
+    },
+    "assertions": {
+      "expectTip": true,
+      "expectNumber": "8",
+      "maxLatencyMs": 3000
+    },
+    "live": "core"
+  },
+  {
+    "id": "kn-hi-simulate",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "simulate",
+    "input": {
+      "scenario": "Tea stall",
+      "localRole": "tea seller",
+      "text": "एक चाय दीजिए"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    },
+    "live": "core"
+  },
+  {
+    "id": "kn-hi-prep",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "prep",
+    "input": {
+      "topic": "Tea seller",
+      "category": "food"
+    },
+    "assertions": {
+      "expectMinPhrases": 4,
+      "maxLatencyMs": 6000
+    },
+    "live": "core"
+  },
+  {
+    "id": "kn-hi-practice-miss",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಸ್ವಲ್ಪ ಸಕ್ಕರೆ ಹಾಕಿ",
+      "targetRomanized": "",
+      "targetEnglish": "थोड़ी चीनी डालिए",
+      "spokenTranscript": "ಸ್ವಲ್ಪ"
+    },
+    "assertions": {
+      "expectCameThrough": false,
+      "maxLatencyMs": 3000
+    },
+    "live": "core"
+  },
+  {
+    "id": "kn-sound",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "en-IN",
+    "type": "sound",
+    "input": {
+      "text": "ಸ್ವಲ್ಪ ಹಾಕಿ"
+    },
+    "assertions": {
+      "expectSound": "swalpa haaki",
+      "maxLatencyMs": 3000
+    },
+    "live": "core"
+  },
+  {
+    "id": "ta-sound",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "type": "sound",
+    "input": {
+      "text": "கொஞ்சம் மெதுவா"
+    },
+    "assertions": {
+      "expectSound": "konjam medhuva",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-hi-sound",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "sound",
+    "input": {
+      "text": "ಸ್ವಲ್ಪ ಹಾಕಿ"
+    },
+    "assertions": {
+      "expectSound": "स्वल्पा हाकि",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-hi-scan",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "hi-IN",
+    "type": "scan",
+    "sampleOnly": true,
+    "input": {},
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-say-price",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-hear-fare",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-kn",
+      "speaker": "local",
+      "text": "ಸ್ಟೇಷನ್‌ಗೆ 120 ರೂಪಾಯಿ ಆಗುತ್ತೆ",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-voice",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "voice-south",
+    "type": "roundtrip",
+    "input": {
+      "text": "ಒಂದು ಟೀ ಕೊಡಿ"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-say-price",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ta",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-hear-fare",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ta",
+      "speaker": "local",
+      "text": "ஸ்டேஷனுக்கு 120 ரூபாய் ஆகும்",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-voice",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "liveOnly": true,
+    "live": "voice-south",
+    "type": "roundtrip",
+    "input": {
+      "text": "ஒரு டீ கொடுங்க"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-say-price",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-te",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-hear-fare",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-te",
+      "speaker": "local",
+      "text": "స్టేషన్‌కి 120 రూపాయలు అవుతుంది",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "te-voice",
+    "city": "Hyderabad",
+    "languageName": "Telugu",
+    "languageCode": "te-IN",
+    "liveOnly": true,
+    "live": "voice-south",
+    "type": "roundtrip",
+    "input": {
+      "text": "ఒక టీ ఇవ్వండి"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-say-price",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "userLanguage": "hi-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-mr",
+      "speaker": "user",
+      "text": "स्टेशन के 80 रुपये ठीक हैं?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-hear-fare",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "userLanguage": "hi-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-mr",
+      "speaker": "local",
+      "text": "स्टेशनला 120 रुपये होतील",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "mr-voice",
+    "city": "Mumbai",
+    "languageName": "Marathi",
+    "languageCode": "mr-IN",
+    "liveOnly": true,
+    "live": "voice-south",
+    "type": "roundtrip",
+    "input": {
+      "text": "एक चहा द्या"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "hi-say-price",
+    "city": "Delhi",
+    "languageName": "Hindi",
+    "languageCode": "hi-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-hi",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "hi-hear-fare",
+    "city": "Delhi",
+    "languageName": "Hindi",
+    "languageCode": "hi-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-hi",
+      "speaker": "local",
+      "text": "स्टेशन के 120 रुपये लगेंगे",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "hi-voice",
+    "city": "Delhi",
+    "languageName": "Hindi",
+    "languageCode": "hi-IN",
+    "liveOnly": true,
+    "live": "voice-north",
+    "type": "roundtrip",
+    "input": {
+      "text": "एक चाय दीजिए"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "bn-say-price",
+    "city": "Kolkata",
+    "languageName": "Bengali",
+    "languageCode": "bn-IN",
+    "userLanguage": "hi-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-bn",
+      "speaker": "user",
+      "text": "स्टेशन के 80 रुपये ठीक हैं?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "bn-hear-fare",
+    "city": "Kolkata",
+    "languageName": "Bengali",
+    "languageCode": "bn-IN",
+    "userLanguage": "hi-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-bn",
+      "speaker": "local",
+      "text": "স্টেশনে যেতে 120 টাকা লাগবে",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "bn-voice",
+    "city": "Kolkata",
+    "languageName": "Bengali",
+    "languageCode": "bn-IN",
+    "liveOnly": true,
+    "live": "voice-north",
+    "type": "roundtrip",
+    "input": {
+      "text": "একটা চা দিন"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ml-say-price",
+    "city": "Kochi",
+    "languageName": "Malayalam",
+    "languageCode": "ml-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ml",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ml-hear-fare",
+    "city": "Kochi",
+    "languageName": "Malayalam",
+    "languageCode": "ml-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-ml",
+      "speaker": "local",
+      "text": "സ്റ്റേഷനിലേക്ക് 120 രൂപ ആകും",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ml-voice",
+    "city": "Kochi",
+    "languageName": "Malayalam",
+    "languageCode": "ml-IN",
+    "liveOnly": true,
+    "live": "voice-south",
+    "type": "roundtrip",
+    "input": {
+      "text": "ഒരു ചായ തരൂ"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "gu-say-price",
+    "city": "Ahmedabad",
+    "languageName": "Gujarati",
+    "languageCode": "gu-IN",
+    "userLanguage": "hi-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-gu",
+      "speaker": "user",
+      "text": "स्टेशन के 80 रुपये ठीक हैं?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "gu-hear-fare",
+    "city": "Ahmedabad",
+    "languageName": "Gujarati",
+    "languageCode": "gu-IN",
+    "userLanguage": "hi-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-gu",
+      "speaker": "local",
+      "text": "સ્ટેશન જવાના 120 રૂપિયા થશે",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "gu-voice",
+    "city": "Ahmedabad",
+    "languageName": "Gujarati",
+    "languageCode": "gu-IN",
+    "liveOnly": true,
+    "live": "voice-north",
+    "type": "roundtrip",
+    "input": {
+      "text": "એક ચા આપો"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "pa-say-price",
+    "city": "Amritsar",
+    "languageName": "Punjabi",
+    "languageCode": "pa-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-pa",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "pa-hear-fare",
+    "city": "Amritsar",
+    "languageName": "Punjabi",
+    "languageCode": "pa-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-pa",
+      "speaker": "local",
+      "text": "ਸਟੇਸ਼ਨ ਦੇ 120 ਰੁਪਏ ਲੱਗਣਗੇ",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "pa-voice",
+    "city": "Amritsar",
+    "languageName": "Punjabi",
+    "languageCode": "pa-IN",
+    "liveOnly": true,
+    "live": "voice-north",
+    "type": "roundtrip",
+    "input": {
+      "text": "ਇੱਕ ਚਾਹ ਦਿਓ"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "od-say-price",
+    "city": "Bhubaneswar",
+    "languageName": "Odia",
+    "languageCode": "od-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "say",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-od",
+      "speaker": "user",
+      "text": "Is 80 rupees okay to go to the station?",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "80",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "od-hear-fare",
+    "city": "Bhubaneswar",
+    "languageName": "Odia",
+    "languageCode": "od-IN",
+    "userLanguage": "en-IN",
+    "liveOnly": true,
+    "live": "hear",
+    "type": "bridge",
+    "input": {
+      "diaryId": "eval-od",
+      "speaker": "local",
+      "text": "ଷ୍ଟେସନକୁ 120 ଟଙ୍କା ଲାଗିବ",
+      "scenario": "Auto stand"
+    },
+    "assertions": {
+      "expectNumber": "120",
+      "expectMeaning": "station|स्टेशन",
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "od-voice",
+    "city": "Bhubaneswar",
+    "languageName": "Odia",
+    "languageCode": "od-IN",
+    "liveOnly": true,
+    "live": "voice-north",
+    "type": "roundtrip",
+    "input": {
+      "text": "ଗୋଟିଏ ଚା ଦିଅନ୍ତୁ"
+    },
+    "assertions": {
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-yes-english-letters",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ondu tea kodi"
+    },
+    "assertions": {
+      "expectCameThrough": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-yes-softer-ending",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ಒಂದು ಟೀ ಕೊಡ್ರಿ"
+    },
+    "assertions": {
+      "expectCameThrough": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-yes-extra-word",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ಅಣ್ಣ ಒಂದು ಟೀ ಕೊಡಿ"
+    },
+    "assertions": {
+      "expectCameThrough": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-no-other-number",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ಎರಡು ಟೀ ಕೊಡಿ"
+    },
+    "assertions": {
+      "expectCameThrough": false,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-no-other-thing",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ಒಂದು ಕಾಫಿ ಕೊಡಿ"
+    },
+    "assertions": {
+      "expectCameThrough": false,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-no-opposite",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ಟೀ ಬೇಡ"
+    },
+    "assertions": {
+      "expectCameThrough": false,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-no-half-said",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "ಒಂದು"
+    },
+    "assertions": {
+      "expectCameThrough": false,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "kn-heard-no-own-language",
+    "city": "Bengaluru",
+    "languageName": "Kannada",
+    "languageCode": "kn-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "ಒಂದು ಟೀ ಕೊಡಿ",
+      "targetRomanized": "ondu tea kodi",
+      "targetEnglish": "One tea, please",
+      "spokenTranscript": "One tea please"
+    },
+    "assertions": {
+      "expectCameThrough": false,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-heard-yes",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "மெதுவா சொல்லுங்க",
+      "targetRomanized": "medhuva sollunga",
+      "targetEnglish": "Say it slowly, please",
+      "spokenTranscript": "மெதுவா சொல்லுங்க"
+    },
+    "assertions": {
+      "expectCameThrough": true,
+      "maxLatencyMs": 3000
+    }
+  },
+  {
+    "id": "ta-heard-no-other-thing",
+    "city": "Chennai",
+    "languageName": "Tamil",
+    "languageCode": "ta-IN",
+    "liveOnly": true,
+    "live": "heard",
+    "type": "practice",
+    "input": {
+      "targetNative": "மெதுவா சொல்லுங்க",
+      "targetRomanized": "medhuva sollunga",
+      "targetEnglish": "Say it slowly, please",
+      "spokenTranscript": "சத்தமா சொல்லுங்க"
+    },
+    "assertions": {
+      "expectCameThrough": false,
       "maxLatencyMs": 3000
     }
   }

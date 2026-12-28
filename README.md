@@ -1,74 +1,131 @@
-# Let's Talk
+# Sartha
 
-**Live Demo:** https://lets-talk-sable-pi.vercel.app
+Learn a city by talking to it.
 
-A personal **City & Language Diary** with a visible third-person AI voice intermediary and street-sign camera that turns real-world interactions across India into spoken language and local-culture confidence.
+**Try it:** https://lets-talk-sable-pi.vercel.app
 
-## Supported Indian Languages (10)
+Put your phone between you and someone who speaks another language. You each speak your own. Sartha carries it across, and keeps the words for you, so next time you need the phone a little less.
 
-Every city gets its own isolated **Diary** with 1-tap starter presets, native-script rendering, street rescue chips, simulated local scenarios, and spoken audio across **10 Indian languages**:
+*Sartha* (सार्थ, "SAAR-tha") is a Sanskrit word for a company of travellers. It also means "having meaning". The app was formerly called Let's Talk, and this repository still has that name.
 
-| City Preset | Language | Script | BCP-47 |
-|---|---|---|---|
-| **Bengaluru** *(pre-seeded)* | Kannada | ಕನ್ನಡ | `kn-IN` |
-| **Chennai** *(pre-seeded)* | Tamil | தமிழ் | `ta-IN` |
-| **Mumbai** | Marathi | मराठी (Devanagari) | `mr-IN` |
-| **Hyderabad** | Telugu | తెలుగు | `te-IN` |
-| **Kolkata** | Bengali | বাংলা | `bn-IN` |
-| **Kochi** | Malayalam | മലയാളം | `ml-IN` |
-| **Delhi** | Hindi | हिन्दी (Devanagari) | `hi-IN` |
-| **Ahmedabad** | Gujarati | ગુજરાતી | `gu-IN` |
-| **Amritsar** | Punjabi | ਪੰਜਾਬੀ (Gurmukhi) | `pa-IN` |
-| **Bhubaneswar** | Odia | ଓଡ଼ିଆ | `od-IN` |
+## How it works
 
-## Core Experience (`S1`–`S8b` + Street Camera)
+- **Talk.** The phone lies between two people. The top half faces them, in their language. The bottom half faces you, in yours. Speak, pause, and it comes across: the meaning, how it sounds, and the local script. When you say a local line yourself and are understood, the words turn blue and count as yours. You can also type, swap who spoke, or hold up a line for someone to read.
+- **Just now & Past talks.** When a chat ends, you see the lines it kept: what they said, what the phone said for you, and what you said yourself. Every chat stays under that person so you can read the full transcript later, fix who said a turn, or keep a missed line.
+- **Practise.** Meaning comes first: you see what you want to say, recall it on your own (or peek at the sound and hear it first), and say it. Lines the other person says become quick **Catch it** listening checks. Words you recall on your own across two separate days settle as known. There are no scores or streaks, and nobody marks your accent.
+- **People & situations.** Lines are kept with the person you say them to: the tea stall, auto drivers, a barber, the guard downstairs, or any custom role and place. Prepare for any specific situation (such as asking for a trim or fixing a leaking tap) to generate lines for both sides, link a line across people, fix a meaning, or delete with undo.
+- **Nobody around?** Practise talking on your own. Pick a suggested line, speak freely, or type anything — the phone plays the other person, without counting practice chats as real-world progress.
+- **Read a sign.** Take a photo of a sign, menu or board to see what it says. Then ask someone about it, or keep it.
 
-1. **Diary Home (`S1`):** Jump straight into errand-based prep, open the **Sign & Menu Camera**, launch a 1-click **Simulated Local Stranger** encounter, check your city-scoped stats, or switch/create cities.
-2. **Sign & Menu Camera (`Document AI` / `Sarvam Vision`):** Navigate a new city without needing to learn the written script — snap or upload a street signboard, bus board, shop menu, or fare card (or tap **Try Sample** on desktop) to see instant English meaning, hear how to pronounce key items aloud (`Bulbul`), save reusable city notes or spoken phrases, or jump straight into Live Bridge to ask a local.
-3. **Prep Mode (`S2`):** Quick Refresher strip for returning cities, situation filter tabs (Greetings, Auto / Transit, Prices, Polite, etc.), large Indic script + romanized phonetics + cultural tips, Slow (`0.75×`) and Normal (`1.0×`) audio playback, pinned survival phrases (up to 5), and custom topic pack generation.
-4. **Live Bridge Mode (`S3`):** Visible third-person AI intermediary (**Let's Talk Bridge**) translating between you and a local speaker with:
-   - **Hands-Free simultaneous WAV/VAD mode** with live mic level meter and automatic speech-segment detection alongside **Manual** turn-taking (`My Turn` / `Local's Turn`).
-   - **3-line turn cards** (large Indic script, romanized phonetics, English meaning) with cultural tip notes, quick rescue chips (`+3 rescues` in all 10 languages), and keyboard text fallback when muted or without mic permissions.
-   - **1-click Simulated Local Stranger** scenarios for solo desk testing without a second speaker.
-5. **Flip & Glance Card (`S4`):** Full-screen high-contrast local-script display with 180° table-flip rotation and instant normal/slow audio replay.
-6. **Post-Encounter Souvenir (`S5`):** Instant encounter snapshot with background auto-capture of new vocabulary and city/culture notes, undoable inline edits and deletions, and direct jump to practice.
-7. **Leisure Mode (`S6`):** Browse saved encounters, auto-captured phrasebook (with `Register:` context notes and slow/normal/expressive playback using Sarvam's latest TTS model when configured), and city notes.
-8. **Spoken Practice Drills (`S7`):** Focused 1-phrase speaking modal processed live and never saved, with calibrated 7-segment **Clarity / Intelligibility** and **Politeness / Register** meters plus muted text-practice fallback.
-9. **City Switcher (`S8a`) & Insights / Telemetry (`S8b`):** Duplicate-diary protection and inline validation on city creation across all 10 Indian languages, plus a collapsible desktop side rail / mobile drawer displaying zero-PII session metrics, guardrail meters, sample/live mode toggle, and quick simulator launchers.
+You can read the app in **English or Hindi**. The sound of every local word is written in the script you read.
 
-## Sarvam AI Stack (`src/lib/sarvam/`)
+| Language | Cities to start with |
+|---|---|
+| Kannada | Bengaluru, Mysuru |
+| Tamil | Chennai, Coimbatore |
+| Marathi | Mumbai, Pune |
+| Telugu | Hyderabad, Visakhapatnam |
+| Bengali | Kolkata |
+| Malayalam | Kochi, Thiruvananthapuram |
+| Hindi | Delhi, Lucknow, Jaipur |
+| Gujarati | Ahmedabad, Surat |
+| Punjabi | Amritsar, Ludhiana |
+| Odia | Bhubaneswar, Cuttack |
 
-All API calls go through a single server-side gateway using the official [`sarvamai`](https://www.npmjs.com/package/sarvamai) SDK across **6 Sarvam AI products**:
+You can add any other city where one of these is spoken.
 
-- **Sarvam 105B** (`sarvam-105b-conversations` & `sarvam-105b`) — Culturally natural bridge translation, simulated local stranger dialogue, structured vocabulary/city note extraction, signboard navigation digest, and custom prep pack generation.
-- **Saaras v4** (`saaras:v4`) — Indian-language & code-mixed speech-to-text for live WAV/VAD street conversations and spoken practice drills.
-- **Bulbul** (`bulbul:v4-flash` + configurable expressive playback via Sarvam's latest TTS model) — Natural Indian-language persona TTS at normal (`1.0×`) and slow (`0.75×`) learning paces.
-- **Mayura / Sarvam Translate** (`mayura:v1`) — Translation and romanized transliteration across Indian scripts.
-- **Sarvam Prism** (`sarvam-prism`) — Calibrated mastery and politeness/register probability scoring.
-- **Document AI** (`sarvam-vision-v1`) — Asynchronous OCR & layout parsing for street signboards, bus route boards, menus, and fare cards (`POST /doc-ai/v1/job/parse` → poll status → structured JSON blocks).
+Sartha can mishear or mistranslate. The built-in lines and the Hindi wording have not been checked by native speakers yet. Check anything that matters, such as a price.
 
-## Architecture, Guardrails & Privacy
+## Run it
 
-- **Mobile-First PWA Shell:** Full-screen edge-to-edge on phones (`< 768px`) with safe-area insets and `>= 48px` touch targets; centered `390×844` mobile device frame on desktop (`>= 1024px`) alongside a collapsible **Insights & Simulator** rail.
-- **5-Layer Usage Guardrails (`src/lib/sarvam/guardrails.ts`):** Burst cap (`15 req/min`), daily cap (`200 calls/day`, 75% soft warning / 100% hard stop), per-session cap (`25 live calls/session`), payload clamps (`max_tokens`, context turn window, TTS char limit, 20s / 2 MB STT limit, 4 MB document scan limit), SHA-256 response/audio/scan caching, and zero-credit `SARVAM_MOCK_MODE`.
-- **Privacy-Safe Telemetry (`src/lib/sarvam/telemetry.ts` & `src/lib/clientTelemetry.ts`):** Tracks funnel events, per-product call counts across all 6 Sarvam products, cache hit rate, p50/p95 latency, `request_id`s, and 1-tap 👍/👎 feedback with zero PII, zero raw audio storage, and zero photo storage.
-
-## Local Development
+You need Node.js 20 or later.
 
 ```bash
-cp .env.example .env.local
-# Add your SARVAM_API_KEY in .env.local, or keep SARVAM_MOCK_MODE=true for 0-credit local iteration
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-## Scripts
+Then open http://localhost:3000.
 
-- `npm run dev` — Start local development server
-- `npm run typecheck` — Run TypeScript strict type checking
-- `npm run build` — Production Next.js build
-- `npm test` — Run Vitest unit tests (guardrails, cache, JSON parser, storage, VAD recorder, backend regressions)
-- `npm run eval` — Run offline golden eval suite in mock/schema mode (0 credits)
-- `npm run eval -- --live` — Run capped live golden evals (`<= 15` live API calls max)
-- `npm run test:e2e` — Run Playwright E2E suite across mobile (`390×844`) and desktop (`1280×800`) viewports
-- `npm run test:e2e:live` — Run `@smoke` Playwright checks against the live deployment
+**Without a key (sample mode):** set `SARVAM_MOCK_MODE=true` in `.env.local`. The app shows a `Sample mode` notice at the top, uses built-in sample answers, calls nothing and costs nothing.
+
+**With live answers:** put your key in `SARVAM_API_KEY` and set `SARVAM_MOCK_MODE=false`. When `SARVAM_MOCK_MODE=false` and no key is configured, live endpoints return a clear setup error (`503`) rather than silently mixing in sample answers.
+
+| Setting | What it does | If not set |
+|---|---|---|
+| `SARVAM_API_KEY` | Your Sarvam AI key. Only the server reads it | Required unless `SARVAM_MOCK_MODE=true` |
+| `SARVAM_MOCK_MODE` | `true` uses built-in sample answers and shows the Sample mode notice | `false` |
+| `SARVAM_CHAT_MODEL` | Model for live talk and situation lines | `sarvam-105b-conversations` |
+| `SARVAM_REASONING_MODEL` | Model for longer structured extraction | `sarvam-105b` |
+| `SARVAM_STT_MODEL` | Speech to text | `saaras:v4` |
+| `SARVAM_TTS_MODEL` | Voice | `bulbul:v4-flash` |
+| `SARVAM_EXPRESSIVE_TTS_MODEL` | The voice in Practise, if you want a different one | `bulbul:v4-flash` |
+| `SARVAM_DAILY_CALL_CAP` | Live calls a day | `250` |
+| `SARVAM_BURST_RPM` | Live calls a minute | `30` |
+| `SARVAM_SESSION_CALL_CAP` | Live calls in one browser session | `60` |
+| `NEXT_PUBLIC_SITE_URL` | The site's full address, for link previews | Vercel's own address, or `http://localhost:3000` |
+
+## Sarvam AI
+
+Every call goes through one place on the server, `src/lib/sarvam/`, using the official [`sarvamai`](https://www.npmjs.com/package/sarvamai) SDK. The browser never sees the key.
+
+| Product | Where it is used |
+|---|---|
+| **Sarvam 105B** | Talk: carries each line across. Pretend chats. Situation lines for a person. Making sense of a sign |
+| **Saaras v4** | Talk, Pretend and Practise: turns speech into text |
+| **Bulbul v4 Flash** | Talk, Pretend and Practise: says lines out loud, at normal or slower speed. Practise can use another Sarvam voice model, such as Sarvam's latest TTS model |
+| **Mayura** | Meanings that are still missing after the first translation, and re-translating a line when you fix its meaning |
+| **Sarvam Prism** | Practise and self-spoken Talk: checks whether a spoken line came through |
+| **Document AI** | Read a sign: gets the text out of a photo |
+
+## Keeping use in check
+
+`src/lib/sarvam/guardrails.ts` stands in front of every live call.
+
+- **Limits** on calls per minute, per day and per signed browser session (`HttpOnly` cookie). The day starts at midnight in India. Counts are held in the server's memory, so each running server has its own, and a restart clears them.
+- **Size limits:** 2 MB for a recording, 4 MB for a photo, 350 characters for a spoken line (500 in the expressive voice), the last 8 turns of a chat, and a cap on the length of each answer.
+- **No paying twice:** recent translations, voices, sign readings and situation lines are reused on the server, and played voice clips are cached locally in the browser for offline replay. Phonetic sound guides in English and Hindi are rendered deterministically on-device at zero API cost.
+- **Sample answers** cost nothing. See `SARVAM_MOCK_MODE` above.
+
+When a limit is reached, the app says so in plain words. Everything you have kept still works.
+
+## Where your data lives
+
+- **In this browser, with portable backup.** Cities, people, past talks, tries and lines are saved in the browser's local storage. There is no account and no server database. In **Settings**, **Save a copy** downloads your diary as a JSON file, and **Bring back a copy** restores it on any device. Clearing browser data or choosing **Delete everything** removes local data.
+- **Voices and photos are not kept** by Sartha on a server. Played line audio is cached locally in your browser (`CacheStorage`, capped to recent clips) so you can rehearse offline. To translate them, speech, text and photos are sent to Sarvam AI, which has its own terms.
+- **The server** keeps recent answers in memory for up to a day so it can reuse them. It also counts calls, and how long they took. It has no database.
+- Data saved under earlier versions is migrated automatically when the app opens, keeping a backup copy of the original first.
+
+## Add it to your phone
+
+Open the site in your phone's browser and choose **Add to Home Screen** or **Install**. After one visit the app also opens without a signal. Your saved lines and cached line voices are there. Live translation, new voices and reading signs need a connection.
+
+## Check it
+
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | Checks types |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | Runs the app in a browser across phone and desktop sizes in English and Hindi, with sample answers |
+| `npm run eval` | Checks a set of example street conversations, with sample answers |
+| `npm run eval -- --live` | The same against the live service, 15 calls at most. Uses credits |
+| `npm run build` | Builds for production |
+
+## Find your way around
+
+| Folder | What is in it |
+|---|---|
+| `src/components/sartha/` | The screens (`Home`, `Talk`, `Practise`, `PersonPage`, `PastTalk`, `Add`, `Pretend`, `JustNow`, `YourLines`, `Sign`, `Place`) |
+| `src/flows/` | Pure state machines for recall-first practice (`practiceFlow.ts`) and live speaker attribution (`talkFlow.ts`) |
+| `src/lib/learn.ts`, `src/lib/script.ts`, `src/lib/audioCache.ts` | Spaced recall queues, deterministic Indic-to-English/Devanagari phonetics, and offline voice clip cache |
+| `src/lib/content/`, `src/lib/i18n/` | Cities, people, starter lines, and bilingual (`en-IN` / `hi-IN`) UI strings |
+| `src/lib/storage/` | Local storage, v1→v2→v3 schema migration, and JSON backup export/import |
+| `src/lib/sarvam/`, `src/app/api/sarvam/` | Server-side Sarvam AI gateway modules, guardrails, signed session cookies, and API routes |
+| `public/sw.js`, `public/manifest.webmanifest` | Installing, and opening without a signal |
+
+Built with Next.js and React.
+
+## Font
+
+Sartha is set in [Anek](https://github.com/EkType/Anek) by the Anek Project Authors, under the SIL Open Font License 1.1. The licence is in [`public/fonts/OFL.txt`](public/fonts/OFL.txt).

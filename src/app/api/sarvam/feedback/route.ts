@@ -5,24 +5,16 @@ import {
   recordFunnelEvent,
 } from '@/lib/sarvam';
 import type { FeedbackEntry } from '@/types';
+import { attachSessionCookie, resolveSession } from '../_shared';
 
 export const runtime = 'nodejs';
-
-function resolveSessionId(req: NextRequest): string {
-  return (
-    req.headers.get('x-session-id')?.trim() ||
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip')?.trim() ||
-    'anonymous-local'
-  );
-}
 
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Partial<FeedbackEntry> & {
       sessionId?: string;
     };
-    const sessionId = body.sessionId?.trim() || resolveSessionId(req);
+    const session = resolveSession(req, body.sessionId);
 
     if (
       !body.targetId ||
@@ -31,9 +23,12 @@ export async function POST(req: NextRequest) {
         body.targetType !== 'cultural_tip' &&
         body.targetType !== 'practice')
     ) {
-      return NextResponse.json(
-        { error: 'Invalid feedback payload.' },
-        { status: 400 }
+      return attachSessionCookie(
+        NextResponse.json(
+          { error: 'Invalid feedback payload.' },
+          { status: 400 }
+        ),
+        session
       );
     }
 
@@ -48,10 +43,13 @@ export async function POST(req: NextRequest) {
     });
     recordFunnelEvent('feedback_submitted');
 
-    return NextResponse.json({
-      entry,
-      snapshot: getTelemetrySnapshot(sessionId),
-    });
+    return attachSessionCookie(
+      NextResponse.json({
+        entry,
+        snapshot: getTelemetrySnapshot(session.sessionId),
+      }),
+      session
+    );
   } catch {
     return NextResponse.json(
       { error: 'Unexpected error recording feedback.' },

@@ -83,11 +83,26 @@ describe('Sarvam Guardrails', () => {
     expect(cachedOptStatus.cacheHits).toBe(1);
   });
 
-  it('enforces the 15 req/min burst rate limit with BURST_LIMIT (429)', () => {
+  it('defaults to 250 daily / 30 burst RPM / 60 session caps and honest mockMode=false without SARVAM_API_KEY', () => {
+    setRuntimeMockModeOverride(null);
+    delete process.env.SARVAM_API_KEY;
+    delete process.env.SARVAM_MOCK_MODE;
+
+    const status = getGuardrailStatus('defaults-session');
+    expect(status.dailyCallCap).toBe(250);
+    expect(status.burstRpmCap).toBe(30);
+    expect(status.sessionCallCap).toBe(60);
+    expect(status.mockMode).toBe(false);
+
+    process.env.SARVAM_MOCK_MODE = 'true';
+    expect(getGuardrailStatus('defaults-session').mockMode).toBe(true);
+  });
+
+  it('enforces the 30 req/min burst rate limit with BURST_LIMIT (429)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-25T10:00:00.000Z'));
 
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       const status = checkAndConsumeQuota(`burst-session-${i}`);
       expect(status.burstCallsLastMinute).toBe(i + 1);
     }
@@ -109,19 +124,19 @@ describe('Sarvam Guardrails', () => {
     expect(recovered.burstCallsLastMinute).toBe(1);
   });
 
-  it('enforces the 25 calls/session cap with SESSION_CAP (429)', () => {
+  it('enforces the 60 calls/session cap with SESSION_CAP (429)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-25T10:05:00.000Z'));
 
     const sessionId = 'public-demo-session';
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       checkAndConsumeQuota(sessionId);
     }
 
     vi.advanceTimersByTime(61_000);
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       const status = checkAndConsumeQuota(sessionId);
-      expect(status.sessionCallsUsed).toBe(15 + i + 1);
+      expect(status.sessionCallsUsed).toBe(30 + i + 1);
     }
 
     let caught: unknown;
@@ -135,7 +150,8 @@ describe('Sarvam Guardrails', () => {
     expect((caught as GuardrailError).code).toBe('SESSION_CAP');
     expect((caught as GuardrailError).status).toBe(429);
 
-    // Different session can still proceed
+    // Different session can still proceed once the 60s burst window resets
+    vi.advanceTimersByTime(61_000);
     const otherStatus = checkAndConsumeQuota('fresh-session');
     expect(otherStatus.sessionCallsUsed).toBe(1);
   });

@@ -1,11 +1,18 @@
 import type { LanguageCode } from '@/types';
-import { MAX_AUDIO_BYTES } from './audio';
+/** The most the server accepts in one recording. */
+const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 
 export const TARGET_WAV_SAMPLE_RATE = 16000;
-export const DEFAULT_SILENCE_MS = 1150;
+export const SHORT_CLEAN_SILENCE_MS = 750;
+export const FALLBACK_SILENCE_MS = 1050;
+export const DEFAULT_SILENCE_MS = FALLBACK_SILENCE_MS;
+export const ADAPTIVE_SPEECH_MIN_MS = 600;
+export const CLEAN_DROP_RATIO = 0.35;
 export const DEFAULT_MIN_SPEECH_MS = 450;
 export const DEFAULT_MAX_UTTERANCE_SEC = 18;
 export const PRE_SPEECH_BUFFER_MS = 500;
+/** Loud this soon after a pause means they were already talking, and the start is lost. */
+export const LATE_JOIN_MS = 350;
 
 export interface MicLevelSnapshot {
   rms: number;
@@ -23,6 +30,8 @@ export interface LiveMicSessionOptions {
   maxUtteranceSec?: number;
   onLevel?: (snapshot: MicLevelSnapshot) => void;
   onSpeechStart?: () => void;
+  /** Someone spoke while capture was paused, so some or all of it was lost. Half a sentence can lose a price, so it isn't handed over. */
+  onMissed?: () => void;
   onUtterance?: (blob: Blob, durationMs: number, hitMaxLimit: boolean) => void;
   onError?: (message: string) => void;
 }
@@ -32,6 +41,8 @@ export interface LiveMicSession {
   flushNow: () => void;
   /** Pause/resume capture (used during TTS playback to prevent acoustic echo loops) */
   setPaused: (paused: boolean) => void;
+  /** The phone itself is talking from here until the pause ends, so what the microphone picks up means nothing. */
+  ignoreOwnVoice: () => void;
   /** Stop manual capture and return encoded WAV blob + duration */
   stopAndEncode: () => { blob: Blob; durationMs: number } | null;
   /** Release microphone tracks and AudioContext immediately (<50ms) */
@@ -203,8 +214,8 @@ export async function createLiveMicSession(
     throw new Error('Microphone audio capture is not supported in this browser.');
   }
 
-  const silenceMs = options.silenceMs ?? DEFAULT_SILENCE_MS;
-  const minSpeechMs = options.minSpeechMs ?? DEFAULT_MIN_SPEECH_MS;
+    const customSilenceMs = options.silenceMs;
+    const minSpeechMs = options.minSpeechMs ?? DEFAULT_MIN_SPEECH_MS;
   const maxUtteranceSec = options.maxUtteranceSec ?? DEFAULT_MAX_UTTERANCE_SEC;
 
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -219,9 +230,14 @@ export async function createLiveMicSession(
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  const audioCtx = new AudioCtx();
-  if (audioCtx.state === 'suspended') {
-    await audioCtx.resume();
+  let audioCtx: AudioContext;
+  try {
+    audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+  } catch (error) {
+    // Don't leave the microphone on with nothing listening.
+    stream.getTracks().forEach((track) => track.stop());
+    throw error;
   }
 
   const inputSampleRate = audioCtx.sampleRate || 48000;
@@ -254,6 +270,10 @@ export async function createLiveMicSession(
   let noiseFloor = 0.012;
   let calibrationFrames = 0;
   let lastLevelEmitAt = 0;
+  let resumedAt = 0;
+  let joinedLate = false;
+  let ownVoice = false;
+  let loudWhilePaused = 0;
 
   let preSpeechChunks: Float32Array[] = [];
   let utteranceChunks: Float32Array[] = [];
@@ -273,8 +293,16 @@ export async function createLiveMicSession(
     if (destroyed || utteranceChunks.length === 0) return;
     const durationMs = speechStartAt > 0 ? Date.now() - speechStartAt : 0;
     const chunksCopy = utteranceChunks;
+    const voicedMs = lastVoiceAt - speechStartAt;
+    const late = joinedLate;
+    joinedLate = false;
     resetUtteranceBuffers();
 
+    if (late) {
+      // Shorter than this is the tail of the phone's own voice.
+      if (voicedMs >= minSpeechMs) options.onMissed?.();
+      return;
+    }
     if (durationMs < minSpeechMs && !hitMaxLimit) {
       return;
     }
@@ -282,6 +310,8 @@ export async function createLiveMicSession(
     const blob = encodeMonoWav16kHz(chunksCopy, inputSampleRate);
     options.onUtterance?.(blob, durationMs, hitMaxLimit);
   };
+
+  const startThreshold = () => Math.min(0.065, Math.max(0.018, noiseFloor * 2.6 + 0.008));
 
   processor.onaudioprocess = (event) => {
     if (destroyed) return;
@@ -292,6 +322,7 @@ export async function createLiveMicSession(
     const rms = computeRmsLevel(frameCopy);
 
     if (paused) {
+      if (!ownVoice && rms >= startThreshold()) loudWhilePaused += (4096 / inputSampleRate) * 1000;
       if (now - lastLevelEmitAt >= 60) {
         lastLevelEmitAt = now;
         options.onLevel?.({
@@ -339,16 +370,16 @@ export async function createLiveMicSession(
         preSpeechChunks.shift();
       }
 
-      const startThreshold = Math.min(0.065, Math.max(0.018, noiseFloor * 2.6 + 0.008));
-      if (rms >= startThreshold) {
+      if (rms >= startThreshold()) {
         consecutiveVoiceFrames += 1;
         if (consecutiveVoiceFrames >= 2) {
           speaking = true;
+          joinedLate = Boolean(options.onMissed) && resumedAt > 0 && now - resumedAt <= LATE_JOIN_MS;
           speechStartAt = now - PRE_SPEECH_BUFFER_MS * 0.5;
           lastVoiceAt = now;
           utteranceChunks = [...preSpeechChunks];
           preSpeechChunks = [];
-          options.onSpeechStart?.();
+          if (!joinedLate) options.onSpeechStart?.();
         }
       } else {
         consecutiveVoiceFrames = 0;
@@ -361,11 +392,18 @@ export async function createLiveMicSession(
       }
 
       const elapsedSec = (now - speechStartAt) / 1000;
+      const voicedDurationMs = lastVoiceAt - speechStartAt;
       const silenceElapsed = now - lastVoiceAt;
+      const cleanEnergyDrop = rms < CLEAN_DROP_RATIO * startThreshold();
+      const effectiveSilenceMs =
+        customSilenceMs ??
+        (voicedDurationMs >= ADAPTIVE_SPEECH_MIN_MS && cleanEnergyDrop
+          ? SHORT_CLEAN_SILENCE_MS
+          : FALLBACK_SILENCE_MS);
 
       if (elapsedSec >= maxUtteranceSec) {
         emitUtterance(true);
-      } else if (silenceElapsed >= silenceMs) {
+      } else if (silenceElapsed >= effectiveSilenceMs) {
         emitUtterance(false);
       }
     }
@@ -390,10 +428,22 @@ export async function createLiveMicSession(
       }
     },
     setPaused: (nextPaused: boolean) => {
+      if (paused && !nextPaused) {
+        resumedAt = Date.now();
+        if (loudWhilePaused >= minSpeechMs) options.onMissed?.();
+      }
+      if (nextPaused !== paused) {
+        loudWhilePaused = 0;
+        ownVoice = false;
+      }
       paused = nextPaused;
+      joinedLate = false;
       if (nextPaused) {
         resetUtteranceBuffers();
       }
+    },
+    ignoreOwnVoice: () => {
+      ownVoice = true;
     },
     stopAndEncode: () => {
       if (destroyed) return null;

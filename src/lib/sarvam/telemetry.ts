@@ -165,7 +165,7 @@ export function getTelemetrySnapshot(sessionId?: string): TelemetrySnapshot {
     feedbackSummary: {
       up: state.feedbackUp,
       down: state.feedbackDown,
-      recent: [...state.recentFeedback].reverse(),
+      recent: [], // other visitors' notes stay on the server
     },
     expressiveTtsLabel: getExpressiveTtsPublicLabel(),
   };

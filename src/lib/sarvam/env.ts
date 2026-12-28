@@ -60,6 +60,10 @@ function ensureLocalEnvLoaded(): void {
   if (globalForEnv.__setuSarvamEnvLoaded) return;
   globalForEnv.__setuSarvamEnvLoaded = true;
 
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') {
+    return;
+  }
+
   if (!process.env.SARVAM_API_KEY) {
     const cwd = process.cwd();
     const candidates = [
@@ -88,7 +92,7 @@ export function getSarvamConfig(): SarvamConfig {
   const ttsModel = (process.env.SARVAM_TTS_MODEL ?? 'bulbul:v4-flash').trim() || 'bulbul:v4-flash';
   const expressiveTtsModel = (process.env.SARVAM_EXPRESSIVE_TTS_MODEL ?? 'bulbul:v4-flash').trim() || 'bulbul:v4-flash';
 
-  const envMockMode = !apiKey ? true : process.env.SARVAM_MOCK_MODE === 'true';
+  const envMockMode = process.env.SARVAM_MOCK_MODE === 'true';
   const override = globalForEnv.__setuSarvamMockOverride;
   const mockMode = override !== undefined && override !== null ? override : envMockMode;
 
@@ -100,9 +104,9 @@ export function getSarvamConfig(): SarvamConfig {
     ttsModel,
     expressiveTtsModel,
     mockMode,
-    dailyCallCap: parsePositiveInt(process.env.SARVAM_DAILY_CALL_CAP, 200),
-    burstRpm: parsePositiveInt(process.env.SARVAM_BURST_RPM, 15),
-    sessionCallCap: parsePositiveInt(process.env.SARVAM_SESSION_CALL_CAP, 25),
+    dailyCallCap: parsePositiveInt(process.env.SARVAM_DAILY_CALL_CAP, 250),
+    burstRpm: parsePositiveInt(process.env.SARVAM_BURST_RPM, 30),
+    sessionCallCap: parsePositiveInt(process.env.SARVAM_SESSION_CALL_CAP, 60),
   };
 }
 
