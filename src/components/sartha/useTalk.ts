@@ -133,6 +133,12 @@ const EMPTY: View = {
   missed: false,
 };
 
+/**
+ * What a local said, read out in the reader's language once it is on screen. Never a number we are
+ * unsure of (the screen asks "₹40 or ₹50?" instead), and never nothing.
+ */
+const readOut = (said: Said) => (!said.unsure && said.meaning.trim() ? said.meaning.trim() : '');
+
 interface TalkInput {
   diary: Diary;
   person: Person;
@@ -346,6 +352,14 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
     }
   }, [goQuiet, patch, restQuiet]);
 
+  /** Stops anything the phone is saying, so the learner (or the next turn) is heard. */
+  const hush = useCallback(() => {
+    const voice = live.current.voice;
+    if (!voice || voice.signal.aborted) return;
+    voice.abort();
+    stopActiveAudio();
+  }, []);
+
   /* ---- when something goes wrong ---- */
 
   const clearWorkTimers = () => {
@@ -387,12 +401,13 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
 
   const beginWork = useCallback(() => {
     const it = live.current;
+    hush();
     clearWorkTimers();
     if (look.current.problem?.kind !== 'offline') it.waiting = [];
     it.slow = window.setTimeout(() => it.on && patch({ slow: true }), SLOW_MS);
     it.verySlow = window.setTimeout(() => it.on && patch({ verySlow: true }), VERY_SLOW_MS);
     patch({ hearing: false, working: true, slow: false, verySlow: false, problem: null, ambiguous: null });
-  }, [patch]);
+  }, [hush, patch]);
 
   const endWork = useCallback(() => {
     clearWorkTimers();
@@ -427,14 +442,15 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
 
   /* ---- carrying it across ---- */
 
+  /** Speaks in the local language, or in the reader's own (`user`) for what a local said. */
   const sayAloud = useCallback(
-    async (text: string) => {
+    async (text: string, spokenIn: UserLanguage = language) => {
       const it = live.current;
       it.voice?.abort();
       const voice = (it.voice = new AbortController());
       const result = await working(() => {
         it.mic?.ignoreOwnVoice();
-        return speak(text, language, { signal: voice.signal });
+        return speak(text, spokenIn, { signal: voice.signal });
       });
       if (!result.ok && it.on && !voice.signal.aborted) patch({ noSound: result.reason });
     },
@@ -605,6 +621,8 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
 
       if (self && done.lineId) void judge(done, done.lineId);
       if (aloud && who === 'you' && !self && it.loud && it.on) await sayAloud(done.native);
+      // Shown first (above), then heard: the meaning, in the reader's own language.
+      if (aloud && who === 'them' && it.loud && it.on && readOut(done)) await sayAloud(readOut(done), user);
     },
     [commit, diary, endWork, fail, judge, keep, language, patch, person, sayAloud, user, working]
   );
@@ -837,6 +855,7 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
           const it = live.current;
           const { forced, hearing, working: busy } = look.current;
           if (busy) return;
+          hush();
           if (!it.mic) return void startMic();
           if (forced === who && hearing) return it.mic.flushNow();
           patch({
@@ -846,6 +865,7 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
         },
         /** Pins a specific `you` line (`"I'll say: <line>"`) so speaking it attributes to `you` (`peeked: true`). */
         pinLine: (line: Line) => {
+          hush();
           live.current.shownLineIds.add(line.id);
           const { problem } = look.current;
           if (!live.current.mic || problem?.kind === 'quiet') void startMic();
@@ -859,6 +879,7 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
         },
         /** Opens `"I'll say it myself"` without pinning one fixed phrase. */
         startSelfSpeak: () => {
+          hush();
           const { problem } = look.current;
           if (!live.current.mic || problem?.kind === 'quiet') void startMic();
           patch({
@@ -972,6 +993,12 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
           patch({ them: said, lastWho: 'them' });
         },
         sayAloud: (text: string) => void sayAloud(text),
+        /** `Play again` under what a local said: their meaning, in the reader's language. */
+        hearThemAgain: () => {
+          const { them } = look.current;
+          const text = them && !them.carrying ? readOut(them) : '';
+          if (text) void sayAloud(text, user);
+        },
         dismiss: () => patch({ problem: null, ambiguous: null }),
         /** Marks the chat finished, so opening Talk again starts a new one. */
         finish: () => {
@@ -986,7 +1013,7 @@ export function useTalk({ diary, person, user, loud, fromHome }: TalkInput) {
         },
       };
     },
-    [beginWork, carry, commit, judge, keep, language, patch, resend, sayAloud, startMic, stopMic, user, working]
+    [beginWork, carry, commit, hush, judge, keep, language, patch, resend, sayAloud, startMic, stopMic, user, working]
   );
 
   return { view, actions, suggestedLines };

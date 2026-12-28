@@ -233,7 +233,8 @@ export interface SimulateStrangerResponse {
 
 export interface TtsRequest {
   text: string;
-  languageCode: LanguageCode;
+  /** A local language, or the reader's own (`en-IN` included) when a meaning is read out. */
+  languageCode: UserLanguage;
   speaker?: string;
   pace?: number; // 0.75..0.82 slow learning, 1.0 normal
   mode?: 'live' | 'expressive';

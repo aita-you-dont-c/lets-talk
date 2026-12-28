@@ -1,5 +1,5 @@
 import { SarvamAI, SarvamAIError } from 'sarvamai';
-import type { LanguageCode, TtsRequest, TtsResponse } from '@/types';
+import type { TtsRequest, TtsResponse, UserLanguage } from '@/types';
 import { hashCacheKey, ttsCache } from './cache';
 import { getExpressiveTtsPublicLabel, getSarvamConfig, isMockMode } from './env';
 import { checkAndConsumeQuota, clampTtsText, getGuardrailStatus, GuardrailError } from './guardrails';
@@ -14,7 +14,9 @@ import {
 } from './sdk';
 import { recordApiCall } from './telemetry';
 
-const DEFAULT_BULBUL_V4_SPEAKERS: Record<LanguageCode, SarvamAI.TextToSpeechSpeaker> = {
+const DEFAULT_BULBUL_V4_SPEAKERS: Record<UserLanguage, SarvamAI.TextToSpeechSpeaker> = {
+  // Read when the meaning of what a local said is spoken to an English reader.
+  'en-IN': 'dev_en_conversational',
   'kn-IN': 'chaitra_kn_conversation',
   'ta-IN': 'gokul_ta_narration',
   'mr-IN': 'ishita_mr_conversational',
@@ -32,7 +34,7 @@ const VALID_SPEAKER_SET = new Set<string>(
 );
 
 function resolveSpeakerForBulbulV4(
-  languageCode: LanguageCode,
+  languageCode: UserLanguage,
   requested?: string
 ): SarvamAI.TextToSpeechSpeaker {
   if (requested && VALID_SPEAKER_SET.has(requested)) {
@@ -99,7 +101,7 @@ export async function synthesizeSpeech(req: TtsRequest): Promise<TtsResponse> {
   }
 
   if (useMock) {
-    noteMockCity(req.languageCode, sessionId);
+    if (req.languageCode !== 'en-IN') noteMockCity(req.languageCode, sessionId);
     const mocked = mockTts({ ...req, text: safeText, pace, mode }, false);
     ttsCache.set(cacheKey, {
       audioBase64: mocked.audioBase64,

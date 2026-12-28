@@ -220,13 +220,27 @@ export function Talk({ person, aboutSign }: { person: Person; aboutSign?: boolea
             {reached.unsure ? (
               <Fix label={t('askAgain')} onFix={() => actions.askAgain(t('sorry'))} />
             ) : reached.maybeYou ? (
-              <Fix label={t('wasMe')} onFix={actions.wasMe} />
+              <>
+                <Fix label={t('wasMe')} onFix={actions.wasMe} />
+                {reached.meaning.trim() && (
+                  <button type="button" className="link" id="hearThemAgain" onClick={actions.hearThemAgain}>
+                    {t('playAgain')}
+                  </button>
+                )}
+              </>
             ) : (
-              lastWho === 'them' && (
-                <button type="button" className="link" onClick={actions.swapLatest}>
-                  {t('swapSpeaker')}
-                </button>
-              )
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 14px' }}>
+                {reached.meaning.trim() && (
+                  <button type="button" className="link" id="hearThemAgain" onClick={actions.hearThemAgain}>
+                    {t('playAgain')}
+                  </button>
+                )}
+                {lastWho === 'them' && (
+                  <button type="button" className="link" onClick={actions.swapLatest}>
+                    {t('swapSpeaker')}
+                  </button>
+                )}
+              </div>
             )}
           </>
         ) : first ? (

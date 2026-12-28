@@ -1,4 +1,4 @@
-import type { LanguageCode } from '@/types';
+import type { UserLanguage } from '@/types';
 
 /*
  * Offline LRU cache for Bulbul TTS playback clips (`sartha-tts-v1`).
@@ -22,13 +22,13 @@ export interface CachedTtsClip {
 interface CacheEntry extends CachedTtsClip {
   key: string;
   text: string;
-  languageCode: LanguageCode | '';
+  languageCode: UserLanguage | '';
   touchedAt: number;
 }
 
 interface KeyMeta {
   text: string;
-  languageCode: LanguageCode;
+  languageCode: UserLanguage;
 }
 
 const CACHE_URL_ORIGIN = 'https://sartha-tts.cache.local/';
@@ -82,7 +82,7 @@ function removeFromTextIndex(key: string, text: string, languageCode: string): v
   if (bucket.size === 0) textIndex.delete(idxKey);
 }
 
-function recordKeyMeta(key: string, text: string, languageCode: LanguageCode): void {
+function recordKeyMeta(key: string, text: string, languageCode: UserLanguage): void {
   if (recentKeyMeta.has(key)) recentKeyMeta.delete(key);
   recentKeyMeta.set(key, { text: text.trim(), languageCode });
   if (recentKeyMeta.size > MAX_RECENT_KEY_META) {
@@ -123,7 +123,7 @@ function insertMemoryEntry(entry: CacheEntry): string[] {
 /** Deterministic UTF-8 dual-FNV-1a hash key for `(languageCode, pace, mode, text.trim())`. */
 export function ttsCacheKey(
   text: string,
-  languageCode: LanguageCode,
+  languageCode: UserLanguage,
   pace = 1,
   mode: TtsCacheMode = 'expressive'
 ): string {
@@ -192,7 +192,7 @@ export async function hydrateAudioCacheIndex(): Promise<void> {
           const keyFromUrl = decodeURIComponent(req.url.replace(CACHE_URL_ORIGIN, ''));
           const key = typeof payload.key === 'string' && payload.key ? payload.key : keyFromUrl;
           const text = typeof payload.text === 'string' ? payload.text : '';
-          const languageCode = (typeof payload.languageCode === 'string' ? payload.languageCode : '') as LanguageCode | '';
+          const languageCode = (typeof payload.languageCode === 'string' ? payload.languageCode : '') as UserLanguage | '';
           const touchedAt = typeof payload.touchedAt === 'number' ? payload.touchedAt : 0;
           const mimeType = typeof payload.mimeType === 'string' && payload.mimeType ? payload.mimeType : 'audio/wav';
           loaded.push({
@@ -257,7 +257,7 @@ export async function getCachedTtsClip(key: string): Promise<CachedTtsClip | nul
       text: typeof payload.text === 'string' && payload.text ? payload.text : (inferred?.text ?? ''),
       languageCode:
         typeof payload.languageCode === 'string' && payload.languageCode
-          ? (payload.languageCode as LanguageCode)
+          ? (payload.languageCode as UserLanguage)
           : (inferred?.languageCode ?? ''),
       touchedAt: nextTouch(),
     };
@@ -273,12 +273,12 @@ export async function getCachedTtsClip(key: string): Promise<CachedTtsClip | nul
 export async function putCachedTtsClip(
   key: string,
   clip: { audioBase64: string; mimeType?: string },
-  meta?: { text?: string; languageCode?: LanguageCode }
+  meta?: { text?: string; languageCode?: UserLanguage }
 ): Promise<void> {
   if (!clip.audioBase64) return;
   const inferred = recentKeyMeta.get(key);
   const text = (meta?.text ?? inferred?.text ?? '').trim();
-  const languageCode: LanguageCode | '' = meta?.languageCode ?? inferred?.languageCode ?? '';
+  const languageCode: UserLanguage | '' = meta?.languageCode ?? inferred?.languageCode ?? '';
   const mimeType = clip.mimeType || 'audio/wav';
 
   const entry: CacheEntry = {
@@ -316,7 +316,7 @@ export async function putCachedTtsClip(
 }
 
 /** Fast synchronous lookup for `buildPracticeQueue(..., { hasCachedAudio })`. */
-export function hasCachedTtsForText(text: string, languageCode: LanguageCode): boolean {
+export function hasCachedTtsForText(text: string, languageCode: UserLanguage): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   const bucket = textIndex.get(makeTextIndexKey(trimmed, languageCode));

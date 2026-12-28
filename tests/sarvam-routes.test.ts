@@ -114,6 +114,18 @@ describe('Routes, for a Hindi reader', () => {
     });
   });
 
+  it('reads a meaning aloud in English or any of the ten reader languages, and nothing else', async () => {
+    const readers = ['en-IN', 'hi-IN', 'kn-IN', 'ta-IN', 'te-IN', 'mr-IN', 'bn-IN', 'ml-IN', 'gu-IN', 'pa-IN', 'od-IN'];
+    for (const languageCode of readers) {
+      const said = await send(tts, { ...hindi, languageCode, text: 'It will be ready in ten minutes' });
+      expect(said.status, languageCode).toBe(200);
+      expect(said.data.audioBase64).toBeTruthy();
+    }
+    for (const languageCode of ['fr-FR', 'en-US', 'en']) {
+      expect((await send(tts, { ...hindi, languageCode, text: 'Hello' })).status, languageCode).toBe(400);
+    }
+  });
+
   it('refuses what it cannot use', async () => {
     const line = { ...hindi, speaker: 'user', text: 'नमस्ते' };
     const bad: Array<[Route, object | FormData]> = [

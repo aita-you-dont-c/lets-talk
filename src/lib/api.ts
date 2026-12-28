@@ -212,10 +212,13 @@ export const api = {
   },
 };
 
-/** Says something in the local language, reading/populating the 60-clip offline `sartha-tts-v1` cache. */
+/**
+ * Says something in the local language (or, for the meaning of what a local said, the reader's own),
+ * reading/populating the 60-clip offline `sartha-tts-v1` cache.
+ */
 export async function speak(
   text: string,
-  languageCode: LanguageCode,
+  languageCode: UserLanguage,
   {
     pace = 1,
     mode = 'live',
